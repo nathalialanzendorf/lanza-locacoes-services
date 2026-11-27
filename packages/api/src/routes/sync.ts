@@ -93,6 +93,7 @@ function parseSyncInput(body: Record<string, unknown>): SyncInput {
     faltantes: body.faltantes === true,
     motoristaKey: typeof body.motoristaKey === "string" ? body.motoristaKey : undefined,
     ticket: typeof body.ticket === "string" ? body.ticket : undefined,
+    payload: body.payload != null && typeof body.payload === "object" ? body.payload : undefined,
     captcha: typeof body.captcha === "string" ? body.captcha : undefined,
     jsonPath: typeof body.jsonPath === "string" ? body.jsonPath : undefined,
     prazoDias: typeof body.prazoDias === "number" ? body.prazoDias : undefined,

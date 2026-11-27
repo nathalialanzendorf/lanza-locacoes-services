@@ -90,6 +90,8 @@ export type SyncDetranScOpts = SyncBaseOpts & {
   ticket?: string;
   captcha?: string;
   jsonPath?: string;
+  /** Dossiê DETRAN já consultado no cliente. A API grava no banco sem abrir Postgres local. */
+  payload?: unknown;
   prazoDias?: number;
   delayMs?: number;
   noRs?: boolean;
@@ -457,6 +459,23 @@ async function runInfracoes(opts: SyncDetranScOpts) {
     };
   }
 
+  if (opts.payload != null) {
+    if (!placa) throw new HttpError(400, "payload exige placa");
+    const v = (await loadVeiculosParaSyncAsync(placa))[0]!;
+    const r = await processarRespostaDetranSc(placa, opts.payload, {
+      dryRun: opts.dryRun,
+      prazoDias,
+      renavam: v.renavam,
+      ticket: opts.ticket,
+    });
+    return {
+      modo: "payload",
+      resultado: r,
+      auditoria: auditarInfracoesSemCondutor(placa),
+      alteracoes: r.alteracoes,
+    };
+  }
+
   if (opts.jsonPath) {
     if (!placa) throw new HttpError(400, "jsonPath exige placa");
     const raw = readJsonFile(opts.jsonPath);
@@ -577,6 +596,12 @@ async function runIpvaLicenciamento(opts: SyncDetranScOpts) {
       redirecionado: "detran-rs",
       ...(await runDetranRs({ placa, dryRun: opts.dryRun, jsonPath: opts.jsonPath, delayMs: opts.delayMs })),
     };
+  }
+
+  if (opts.payload != null) {
+    if (!placa) throw new HttpError(400, "payload exige placa");
+    const r = await processarDespesasDetranSc(placa, opts.payload, { dryRun: opts.dryRun });
+    return { modo: "payload", resultado: r, alteracoes: r.alteracoes };
   }
 
   if (opts.jsonPath) {
