@@ -260,6 +260,29 @@ async function chromeVivo(): Promise<boolean> {
   return (await lerDevtools()) !== null;
 }
 
+/**
+ * Encerra só o Chrome do perfil do DETRAN (user-data-dir dedicado).
+ * Não mexe nas outras janelas do Chrome do usuário.
+ */
+function matarChromeDoPerfil(): void {
+  const alvo = USER_DATA_DIR;
+  try {
+    if (process.platform === "win32") {
+      const script = [
+        `$alvo = ${JSON.stringify(alvo)}.ToLower()`,
+        `Get-CimInstance Win32_Process -Filter "Name = 'chrome.exe'" |`,
+        `  Where-Object { $_.CommandLine -and $_.CommandLine.ToLower().Contains($alvo) } |`,
+        `  ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`,
+      ].join(" ");
+      execFileSync("powershell", ["-NoProfile", "-Command", script], { stdio: "ignore" });
+      return;
+    }
+    execFileSync("pkill", ["-f", alvo], { stdio: "ignore" });
+  } catch {
+    /* já não está rodando */
+  }
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
 }
@@ -500,9 +523,20 @@ async function main(): Promise<void> {
     }
   }
 
-  // 1) Chrome + CDP — só para capturar login (e --so-token). Fecha ao capturar JWT.
+  // 1) Chrome + CDP. Fecha no finally: sucesso, erro ou dry-run.
   let fecharChrome: (() => Promise<void>) | null = null;
+  const aoInterromper = () => {
+    matarChromeDoPerfil();
+    process.exit(130);
+  };
+  process.once("SIGINT", aoInterromper);
+  process.once("SIGTERM", aoInterromper);
   try {
+    // Já registra o fechamento antes do DevTools responder, para um timeout
+    // não deixar o Chrome do perfil do DETRAN aberto.
+    fecharChrome = async () => {
+      matarChromeDoPerfil();
+    };
     let wsUrl: string;
     if (await chromeVivo()) {
       wsUrl = await esperarDevtools();
@@ -551,6 +585,8 @@ async function main(): Promise<void> {
       } catch {
         /* já fechado */
       }
+      // Browser.close às vezes não derruba o Chrome detached. Mata o perfil do DETRAN.
+      matarChromeDoPerfil();
     }
     fecharChrome = fecharNavegador;
 
@@ -918,13 +954,14 @@ async function main(): Promise<void> {
     else console.log("Excel: nenhuma linha nova ou alterada.");
   }
 
-  await fecharNavegador();
-  fecharChrome = null;
   console.log(`\nConcluído: ${ok} OK, ${falhas} falha(s). Payloads em ${OUT_DIR}`);
   } finally {
+    process.off("SIGINT", aoInterromper);
+    process.off("SIGTERM", aoInterromper);
     if (fecharChrome) {
       await fecharChrome();
-      console.log("Navegador fechado.");
+      fecharChrome = null;
+      console.log("Navegador do DETRAN fechado.");
     }
   }
 }
@@ -936,6 +973,7 @@ process.on("unhandledRejection", (e) => {
 });
 process.on("uncaughtException", (e) => {
   console.error("[uncaughtException]", e instanceof Error ? e.message : e);
+  matarChromeDoPerfil();
 });
 
 main().catch((e) => {
