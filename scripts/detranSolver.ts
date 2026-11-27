@@ -38,12 +38,13 @@ import path from "node:path";
 
 import WebSocket from "ws";
 
-import { consultarVeiculoDetranSc } from "../src/lib/detranSc/consulta.js";
-import { processarDespesasDetranSc } from "../src/lib/detranSc/syncDespesasVeiculo.js";
+import { DETRAN_SC_API_BASE } from "../src/lib/detranSc/auth.js";
+import { loadVeiculosParaSync } from "../src/lib/detranSc/syncVeiculo.js";
 import {
-  loadVeiculosParaSync,
-  processarRespostaDetranSc,
-} from "../src/lib/detranSc/syncVeiculo.js";
+  espelharPdfMultasPorPlaca,
+  nomeArquivoPdfInfracao,
+} from "../src/lib/infracaoPdfStorage.js";
+import { PlanilhaMultasExcel } from "../src/lib/planilhaMultasExcel.js";
 import { compactPlaca } from "../src/lib/placa.js";
 import { DETRAN_BROWSER_HOOK } from "./detranBrowserHook.js";
 
@@ -227,29 +228,36 @@ class Cdp {
   }
 }
 
+const DEVTOOLS_HOSTS = ["127.0.0.1", "[::1]"];
+
+/** Edge também ocupa 9222 em 127.0.0.1; o Chrome deste perfil escuta em ::1. */
+async function lerDevtools(): Promise<string | null> {
+  for (const host of DEVTOOLS_HOSTS) {
+    try {
+      const r = await fetch(`http://${host}:${PORT}/json/version`);
+      if (!r.ok) continue;
+      const j = (await r.json()) as { webSocketDebuggerUrl?: string; Browser?: string };
+      if (!j.webSocketDebuggerUrl) continue;
+      if (j.Browser && !/chrome/i.test(j.Browser)) continue;
+      return j.webSocketDebuggerUrl;
+    } catch {
+      /* próximo host */
+    }
+  }
+  return null;
+}
+
 async function esperarDevtools(): Promise<string> {
   for (let i = 0; i < 60; i++) {
-    try {
-      const r = await fetch(`http://127.0.0.1:${PORT}/json/version`);
-      if (r.ok) {
-        const j = (await r.json()) as { webSocketDebuggerUrl?: string };
-        if (j.webSocketDebuggerUrl) return j.webSocketDebuggerUrl;
-      }
-    } catch {
-      /* ainda subindo */
-    }
+    const ws = await lerDevtools();
+    if (ws) return ws;
     await new Promise((res) => setTimeout(res, 500));
   }
   throw new Error("DevTools não respondeu na porta de depuração.");
 }
 
 async function chromeVivo(): Promise<boolean> {
-  try {
-    const r = await fetch(`http://127.0.0.1:${PORT}/json/version`);
-    return r.ok;
-  } catch {
-    return false;
-  }
+  return (await lerDevtools()) !== null;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -307,9 +315,161 @@ function persistDetranScAuth(cred: Cred): void {
   console.log("✓ Credenciais gravadas em DETRAN_SC_* (utilizador).");
 }
 
+/** .env.local não sobrescreve variáveis já definidas no ambiente. */
+function loadEnvLocal(): void {
+  const envLocal = path.resolve(".env.local");
+  if (!fs.existsSync(envLocal)) return;
+  for (const line of fs.readFileSync(envLocal, "utf8").split(/\r?\n/)) {
+    const m = line.match(/^([A-Z_][A-Z0-9_]*)=(.*)$/);
+    if (!m || process.env[m[1]!]) continue;
+    let v = m[2]!.trim();
+    if (
+      (v.startsWith('"') && v.endsWith('"')) ||
+      (v.startsWith("'") && v.endsWith("'"))
+    ) {
+      v = v.slice(1, -1);
+    }
+    process.env[m[1]!] = v;
+  }
+}
+
+const API_BASE = (process.env.LANZA_API_BASE?.trim() || "https://api.lanzalocacoes.vercel.app").replace(
+  /\/+$/,
+  "",
+);
+let apiBearer = process.env.LANZA_BEARER_TOKEN?.trim() || "";
+
+async function apiHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    "Content-Type": "application/json",
+  };
+  const key = process.env.LANZA_API_KEY?.trim();
+  if (key) {
+    headers["X-API-Key"] = key;
+    return headers;
+  }
+  if (!apiBearer) {
+    const email = process.env.LANZA_API_EMAIL?.trim();
+    const password = process.env.LANZA_API_PASSWORD?.trim();
+    if (!email || !password) {
+      throw new Error(
+        "API sem autenticação. Defina LANZA_API_KEY, LANZA_BEARER_TOKEN ou LANZA_API_EMAIL e LANZA_API_PASSWORD.",
+      );
+    }
+    const res = await fetch(`${API_BASE}/api/auth/login`, {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+    const body = (await res.json().catch(() => ({}))) as { token?: string; error?: string };
+    if (!res.ok || !body.token) {
+      throw new Error(`Login da API falhou (HTTP ${res.status}): ${body.error ?? "sem token"}`);
+    }
+    apiBearer = body.token;
+  }
+  headers.Authorization = `Bearer ${apiBearer}`;
+  return headers;
+}
+
+/** Envia o dossiê já consultado. A API grava infrações e IPVA/licenciamento no banco. */
+async function gravarPlacaViaApi(placa: string, payload: unknown, ticket?: string): Promise<void> {
+  const headers = await apiHeaders();
+  const body = JSON.stringify({ placa, payload, ticket, noRs: true });
+  for (const nome of ["infracoes", "ipva-licenciamento"] as const) {
+    const res = await fetch(`${API_BASE}/api/sync/${nome}`, { method: "POST", headers, body });
+    const text = await res.text();
+    if (!res.ok) {
+      throw new Error(`API ${nome} HTTP ${res.status}: ${text.slice(0, 280)}`);
+    }
+    console.log(`    API ${nome}: HTTP ${res.status}`);
+  }
+}
+
+/**
+ * Baixa o AIT de cada multa DENTRO da página do DETRAN (mesma sessão/TLS do navegador)
+ * e grava em `Multas por placa\<PLACA>\` (a pasta é criada se não existir).
+ * Não desliga verificação TLS.
+ */
+async function baixarPdfsNoChrome(
+  cdp: Cdp,
+  sid: string,
+  placa: string,
+  payload: unknown,
+  cred: Cred,
+): Promise<{ salvos: number; falhas: number; avisos: string[] }> {
+  const p = payload as {
+    token?: string;
+    infracoes?: { idAutoInfracao?: number | null; numeroAuto?: string }[];
+    historicoInfracoes?: { idAutoInfracao?: number | null; numeroAuto?: string }[];
+  };
+  const ticket = String(p.token ?? "").trim();
+  const placaKey = compactPlaca(placa);
+  const itens = [...(p.infracoes ?? []), ...(p.historicoInfracoes ?? [])].filter(
+    (i) => i && i.numeroAuto && i.idAutoInfracao != null,
+  );
+  const avisos: string[] = [];
+  let salvos = 0;
+  let falhas = 0;
+
+  for (const it of itens) {
+    const auto = String(it.numeroAuto);
+    const url = `${DETRAN_SC_API_BASE}/veiculo/ait-pdf?p=${encodeURIComponent(placaKey)}&t=${encodeURIComponent(ticket)}&a=${encodeURIComponent(String(it.idAutoInfracao))}`;
+    const res: { status: number; b64?: string; erro?: string } = await cdp.evaluate<{ status: number; b64?: string; erro?: string }>(
+      `(async () => {
+        const c = new AbortController();
+        const t = setTimeout(() => c.abort(), 30000);
+        try {
+          const r = await fetch(${JSON.stringify(url)}, {
+            headers: {
+              Authorization: ${JSON.stringify(cred.auth ?? "")},
+              "X-Empresa": ${JSON.stringify(cred.empresa ?? "")},
+              "X-App-Version": ${JSON.stringify(cred.appVersion ?? "")},
+              Accept: "application/pdf, application/octet-stream, */*",
+            },
+            signal: c.signal,
+          });
+          if (!r.ok) {
+            const corpo = (await r.text().catch(() => "")).slice(0, 300);
+            return { status: r.status, erro: \`HTTP \${r.status}: \${corpo}\` };
+          }
+          const buf = new Uint8Array(await r.arrayBuffer());
+          let s = "";
+          for (let i = 0; i < buf.length; i += 8192) s += String.fromCharCode.apply(null, buf.subarray(i, i + 8192));
+          return { status: r.status, b64: btoa(s) };
+        } catch (e) {
+          return { status: 0, erro: String(e) };
+        } finally {
+          clearTimeout(t);
+        }
+      })()`,
+      sid,
+      45_000,
+    ).catch((e: unknown) => ({ status: 0, erro: e instanceof Error ? e.message : String(e) }));
+
+    if (!res.b64) {
+      falhas++;
+      avisos.push(`${auto} [AIT]: ${res.erro ?? `HTTP ${res.status}`}`);
+      continue;
+    }
+    const buf = Buffer.from(res.b64, "base64");
+    if (buf.length < 64 || buf.subarray(0, 4).toString("ascii") !== "%PDF") {
+      falhas++;
+      avisos.push(`${auto} [AIT]: resposta não é PDF (${buf.length} bytes)`);
+      continue;
+    }
+    const r = espelharPdfMultasPorPlaca(buf, placa, nomeArquivoPdfInfracao(auto, placa, "ait"));
+    avisos.push(`${auto} [AIT]: ${r.aviso}`);
+    salvos++;
+  }
+  return { salvos, falhas, avisos };
+}
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const dryRun = args.includes("--dry-run");
+  // Diagnóstico: só baixa os AITs (sem API, sem planilha, sem JSON).
+  const soPdfs = args.includes("--so-pdfs");
   const soToken = args.includes("--so-token");
   const setupOnly = args.includes("--setup-cert");
   // Login MANUAL por padrão (como no RS): você conduz o gov.br na janela; o
@@ -320,6 +480,13 @@ async function main(): Promise<void> {
   const placaFiltro = placaIdx >= 0 ? args[placaIdx + 1] : undefined;
 
   fs.mkdirSync(OUT_DIR, { recursive: true });
+  loadEnvLocal();
+  // Fora do dry-run, a gravação é sempre pela API: falha de autenticação aborta agora,
+  // antes de abrir o Chrome, em vez de no meio da frota.
+  if (!dryRun && !soPdfs) {
+    await apiHeaders();
+    console.log("API autenticada. Gravando pela API.\n");
+  }
 
   // Setup do login por certificado A1 (import do .pfx + política do Chrome).
   // Roda ANTES de abrir o Chrome para a política valer já no arranque.
@@ -345,9 +512,11 @@ async function main(): Promise<void> {
         chrome,
         [
           `--remote-debugging-port=${PORT}`,
+          "--remote-allow-origins=*",
           `--user-data-dir=${USER_DATA_DIR}`,
           "--no-first-run",
           "--no-default-browser-check",
+          "--disable-popup-blocking",
           PORTAL,
         ],
         { detached: true, stdio: "ignore" },
@@ -651,6 +820,8 @@ async function main(): Promise<void> {
 
   let ok = 0;
   let falhas = 0;
+  const planilha = dryRun || soPdfs ? null : new PlanilhaMultasExcel();
+  if (planilha) console.log(`Excel (cópia extra): ${planilha.caminho}\n`);
   for (let i = 0; i < veiculos.length; i++) {
     const v = veiculos[i]!;
     const renavam = String(v.renavam).replace(/\D/g, "");
@@ -690,38 +861,61 @@ async function main(): Promise<void> {
 
       if (DEBUG) console.error(`[debug] ${v.placa} →`, JSON.stringify(payload).slice(0, 300));
 
-      fs.writeFileSync(
-        path.join(OUT_DIR, `${placaApi}.json`),
-        JSON.stringify(payload, null, 2),
-        "utf8",
-      );
+      // Dry-run não salva o payload em disco.
+      if (!dryRun && !soPdfs) {
+        fs.writeFileSync(
+          path.join(OUT_DIR, `${placaApi}.json`),
+          JSON.stringify(payload, null, 2),
+          "utf8",
+        );
+      }
 
       if (DEBUG && !browserRes.ticket) {
         console.error(`[debug] ${v.placa}: consulta sem ticket — ait-pdf indisponível`);
       }
 
-      const inf = await processarRespostaDetranSc(v.placa, payload, {
-        dryRun,
-        prazoDias: 90,
-        renavam,
-        ticket: browserRes.ticket,
-      });
-      const desp = await processarDespesasDetranSc(v.placa, payload, { dryRun });
+      if (planilha) {
+        const ex = await planilha.aplicarPlaca(v.placa, payload);
+        console.log(`    excel novas:${ex.novas} atu:${ex.atualizadas}`);
+      }
+
+      // Dry-run não baixa nem salva PDFs.
+      let pdfs = 0;
+      if (dryRun) {
+        console.log(`    PDFs: pulado (dry-run)`);
+      } else {
+        try {
+          const pdfRes = await baixarPdfsNoChrome(cdp, activeSid, v.placa, payload, cred);
+          pdfs = pdfRes.salvos;
+          console.log(`    PDFs: ${pdfRes.salvos} salvo(s), ${pdfRes.falhas} falha(s)`);
+          for (const a of pdfRes.avisos.filter((x) => /falha|não é PDF|HTTP|erro|timeout|abort/i.test(x))) {
+            console.log(`    pdf: ${a}`);
+          }
+        } catch (e) {
+          console.log(`    PDFs: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      }
+
+      if (dryRun) {
+        console.log(`✓ ${v.placa} | DRY-RUN, nada gravado (banco, planilha, PDFs ou JSON)`);
+      } else if (soPdfs) {
+        console.log(`✓ ${v.placa} | só PDFs (sem API, planilha ou JSON) | salvos: ${pdfs}`);
+      } else {
+        await gravarPlacaViaApi(v.placa, payload, browserRes.ticket);
+        console.log(`✓ ${v.placa} | gravado pela API | PDFs locais: ${pdfs}`);
+      }
       ok++;
-      console.log(
-        `✓ ${v.placa} | INFRAÇÕES novos:${inf.infracoesNovos} atu:${inf.infracoesAtualizados} hist:${inf.historico}` +
-          (inf.revisarManual ? ` revisar:${inf.revisarManual}` : "") +
-          ` | cliente novos:${inf.novos} atu:${inf.atualizados}` +
-          (inf.pdfsGravados ? ` | PDFs:${inf.pdfsGravados}` : "") +
-          ` | IPVA/LIC novos:${desp.novos} atu:${desp.atualizados} ign:${desp.ignorados}`,
-      );
-      for (const a of inf.avisos) console.log(`    inf: ${a}`);
-      for (const a of desp.avisos) console.log(`    desp: ${a}`);
     } catch (e) {
       falhas++;
       console.log(`✗ ${v.placa} | erro: ${e instanceof Error ? e.message : String(e)}`);
     }
     if (i < veiculos.length - 1) await sleep(1500);
+  }
+
+  if (planilha) {
+    const salvo = await planilha.salvar();
+    if (salvo) console.log(`Excel atualizado: ${salvo}`);
+    else console.log("Excel: nenhuma linha nova ou alterada.");
   }
 
   await fecharNavegador();
