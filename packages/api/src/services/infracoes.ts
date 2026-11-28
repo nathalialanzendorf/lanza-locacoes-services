@@ -2,6 +2,7 @@ import {
   reconciliarCondutores,
   confirmarClienteInfracao,
   confirmarDebitoParceiroInfracaoAsync,
+  atualizarRealInfratorInfracaoAsync,
   infracaoResponsavelConfirmado,
   compactPlaca,
   findInfracaoByNumeroAutoAsync,
@@ -216,6 +217,15 @@ export async function obterInfracao(numeroAuto: string): Promise<InfracaoRegistr
 
 export async function confirmarParceiroInfracao(numeroAuto: string, parceiroId?: string | null) {
   const item = await confirmarDebitoParceiroInfracaoAsync(numeroAuto, parceiroId);
+  if (!item) throw new HttpError(404, "Infração não encontrada");
+  return item;
+}
+
+export async function atualizarRealInfratorInfracao(
+  numeroAuto: string,
+  dados: { realInfrator: string; situacao: string | null },
+) {
+  const item = await atualizarRealInfratorInfracaoAsync(numeroAuto, dados);
   if (!item) throw new HttpError(404, "Infração não encontrada");
   return item;
 }

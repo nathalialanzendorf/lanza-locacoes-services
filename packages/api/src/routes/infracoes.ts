@@ -105,6 +105,31 @@ export function registerInfracoesRoutes(routes: RouteDef[]): void {
     }),
   });
 
+  const realInfrator = compileRoute("/api/infracoes/:numeroAuto/real-infrator");
+  routes.push({
+    method: "POST",
+    pattern: realInfrator.regex,
+    paramNames: realInfrator.paramNames,
+    handler: routeAsync(async (ctx) => {
+      const body = await readJsonBody<{ realInfrator?: string; situacao?: string | null }>(ctx.req);
+      const nome = typeof body.realInfrator === "string" ? body.realInfrator.trim() : "";
+      if (!nome) {
+        return badRequest(ctx, 'Campo "realInfrator" é obrigatório (nome ou "Sem indicação")');
+      }
+      const situacao =
+        typeof body.situacao === "string" && body.situacao.trim() ? body.situacao.trim() : null;
+      try {
+        const data = await infracoesService.atualizarRealInfratorInfracao(ctx.params.numeroAuto, {
+          realInfrator: nome,
+          situacao,
+        });
+        json(ctx.res, 200, { data });
+      } catch (err) {
+        handleServiceError(ctx, err);
+      }
+    }),
+  });
+
   const atribuir = compileRoute("/api/infracoes/atribuir-clientes");
   routes.push({
     method: "POST",

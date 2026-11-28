@@ -742,6 +742,9 @@ export type InfracoesDbShape = {
 
 function mapInfracaoRow(row: Record<string, unknown>): Record<string, unknown> {
   return {
+    realInfratorIndicado: row.real_infrator_indicado,
+    situacaoIndicacao: row.situacao_indicacao,
+    realInfratorAtualizadoEm: row.real_infrator_atualizado_em,
     id: String(row.id),
     numeroAuto: row.numero_auto,
     idAutoInfracao: row.id_auto_infracao,
@@ -885,11 +888,12 @@ async function upsertInfracaoRowToSql(
       convertida_em_debito, quitada_detran, status_infracao, status_detran, fonte,
       condutor_id, condutor_confirmado, condutor_contrato, condutor_nao_identificado,
       pdf_arquivo, detran_raw, origem, sync_em, ativo, cadastrado_em, atualizado_em,
-      complemento, senha_detran, notificacao_pdf_arquivo
+      complemento, senha_detran, notificacao_pdf_arquivo,
+      real_infrator_indicado, situacao_indicacao, real_infrator_atualizado_em
     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,
       $22,$23,$24,$25,$26,$27,$28,$29,$30,
       COALESCE($31::timestamptz, now()), now(),
-      $32,$33,$34)
+      $32,$33,$34,$35,$36,$37::timestamptz)
     ON CONFLICT (id) DO UPDATE SET
       numero_auto = EXCLUDED.numero_auto,
       id_auto_infracao = EXCLUDED.id_auto_infracao,
@@ -923,6 +927,9 @@ async function upsertInfracaoRowToSql(
       complemento = EXCLUDED.complemento,
       senha_detran = EXCLUDED.senha_detran,
       notificacao_pdf_arquivo = EXCLUDED.notificacao_pdf_arquivo,
+      real_infrator_indicado = EXCLUDED.real_infrator_indicado,
+      situacao_indicacao = EXCLUDED.situacao_indicacao,
+      real_infrator_atualizado_em = EXCLUDED.real_infrator_atualizado_em,
       atualizado_em = now()`,
     [
       id,
@@ -959,6 +966,9 @@ async function upsertInfracaoRowToSql(
       complemento,
       senhaDetran,
       asText(i.notificacaoPdfArquivo),
+      asText(i.realInfratorIndicado),
+      asText(i.situacaoIndicacao),
+      parseIso(asText(i.realInfratorAtualizadoEm)),
     ],
   );
 }

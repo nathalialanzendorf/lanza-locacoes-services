@@ -510,6 +510,7 @@ export {
   findInfracaoByNumeroAutoAsync,
   confirmarDebitoParceiroInfracao,
   confirmarDebitoParceiroInfracaoAsync,
+  atualizarRealInfratorInfracaoAsync,
   vincularClienteDespesaInfracao,
   vincularClienteDespesaInfracaoAsync,
   type InfracaoRegistro,

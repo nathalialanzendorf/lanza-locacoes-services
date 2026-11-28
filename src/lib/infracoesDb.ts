@@ -94,6 +94,11 @@ export type InfracaoRegistro = {
   /** Espelho legado — autuação → dataLimiteDefesa; débito → dataVencimentoOriginal. */
   limiteDefesa: string;
   prazoDefesaExpirado?: boolean;
+  /** Real infrator indicado no SENATRAN (nome ou "Sem indicação"). */
+  realInfratorIndicado?: string | null;
+  /** Situação da indicação (ex.: "Indicado, confirmado", "Prazo expirado em dd/mm/aaaa"). */
+  situacaoIndicacao?: string | null;
+  realInfratorAtualizadoEm?: string | null;
   /** Vencimento original do boleto (DD/MM/AAAA). */
   dataVencimentoOriginal?: string;
   convertidaEmDebito?: boolean;
@@ -557,6 +562,29 @@ export async function confirmarDebitoParceiroInfracaoAsync(
     await saveInfracoesDbAsync(db);
   }
   await espelharInfracaoParceiroAsync(reg);
+  return reg;
+}
+
+/** Grava real infrator e situação da indicação (vindos do script atualizarRealInfrator). */
+export async function atualizarRealInfratorInfracaoAsync(
+  numeroAuto: string,
+  dados: { realInfrator: string; situacao: string | null },
+): Promise<InfracaoRegistro | null> {
+  const db = await loadInfracoesDbAsync();
+  const key = autoKey(numeroAuto);
+  const idx = db.infracoes.findIndex((i) => autoKey(i.numeroAuto) === key);
+  if (idx < 0) return null;
+  const reg = db.infracoes[idx]!;
+  reg.realInfratorIndicado = dados.realInfrator;
+  reg.situacaoIndicacao = dados.situacao;
+  reg.realInfratorAtualizadoEm = nowIso();
+  reg.atualizadoEm = nowIso();
+  db.infracoes[idx] = reg;
+  if (await useRelationalStore()) {
+    await upsertInfracaoToSql(reg as unknown as Record<string, unknown>);
+  } else {
+    await saveInfracoesDbAsync(db);
+  }
   return reg;
 }
 

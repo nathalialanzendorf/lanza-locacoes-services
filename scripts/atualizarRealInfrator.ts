@@ -27,6 +27,7 @@ import ExcelJS from "exceljs";
 import WebSocket from "ws";
 
 import { nomeProprio, parseTituloVeiculo } from "../src/lib/principalCondutorPeriodo.js";
+import { apiRequest } from "./lib/apiLanza.js";
 import { montarMensagemMulta, SEM_INDICACAO } from "./lib/mensagemMultaWhatsapp.js";
 
 const PORT = 9333;
@@ -853,7 +854,7 @@ async function consultarContas(
     }
     gravarCache(lidos);
     console.log(`Conta ${conta}: ${novos} veículo(s) lido(s).`);
-    if (gravar) gravarParcial(linhas, lidos, arquivo);
+    if (gravar) await gravarParcial(linhas, lidos, arquivo);
     conta++;
   }
   if (conta > MAX_CONTAS) {
@@ -1003,6 +1004,21 @@ function imprimir(atualizacoes: Atualizacao[]): void {
   }
 }
 
+/** Envia real infrator e situação de cada auto para a API (POST /api/infracoes/:auto/real-infrator). */
+async function enviarParaApi(atualizacoes: Atualizacao[]): Promise<void> {
+  for (const u of atualizacoes) {
+    try {
+      await apiRequest("POST", `/api/infracoes/${encodeURIComponent(u.auto)}/real-infrator`, {
+        realInfrator: u.realInfrator,
+        situacao: u.situacao,
+      });
+      console.log(`API: ${u.auto} atualizada.`);
+    } catch (e) {
+      console.error(`API: ${u.auto} não atualizada: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+}
+
 const PASTA_DETRAN = path.resolve("relatorios/_tmp/detran");
 const ARQ_MENSAGENS = path.resolve("relatorios/_tmp/mensagens-multas.txt");
 
@@ -1102,6 +1118,7 @@ async function main(): Promise<void> {
     }
     gravarPlanilha(arquivo, atualizacoes);
     console.log(`Gravado: ${arquivo}`);
+    await enviarParaApi(atualizacoes);
     return;
   }
   console.log(`Multas na planilha: ${linhas.length} em ${veiculos.size} veículo(s).`);
@@ -1127,15 +1144,17 @@ async function main(): Promise<void> {
   }
   gravarPlanilha(arquivo, atualizacoes);
   console.log(`Gravado: ${arquivo}`);
+  await enviarParaApi(atualizacoes);
 }
 
 /** Grava na planilha o que já foi lido até aqui. Uma falha não derruba a execução. */
-function gravarParcial(linhas: Linha[], lidos: Map<string, Infracao>, arquivo: string): void {
+async function gravarParcial(linhas: Linha[], lidos: Map<string, Infracao>, arquivo: string): Promise<void> {
   const atualizacoes = montarAtualizacoes(linhas, lidos);
   if (atualizacoes.length === 0) return;
   try {
     gravarPlanilha(arquivo, atualizacoes);
     console.log(`Planilha gravada até aqui: ${atualizacoes.length} alteração(ões).`);
+    await enviarParaApi(atualizacoes);
   } catch (e) {
     console.error(`Não gravei na planilha agora (será tentado de novo ao final): ${e instanceof Error ? e.message : String(e)}`);
   }
