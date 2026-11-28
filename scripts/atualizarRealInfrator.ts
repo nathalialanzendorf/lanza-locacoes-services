@@ -12,6 +12,13 @@
  * do SENATRAN. A conta 1 entra com o certificado A1; as demais são manuais.
  *
  * Uso, a partir de lanza-locacoes-services:
+ *   npx tsx scripts/atualizarRealInfrator.ts                         (todas as contas, pela web)
+ *   npx tsx scripts/atualizarRealInfrator.ts --conta ana             (uma conta: ana | empresa | felipe | regiane)
+ *   npx tsx scripts/atualizarRealInfrator.ts --conta ana --app mobile (só pelo celular, CNH Digital)
+ *   Sem --app, usa web; se o login web falhar, a conta é lida pelo celular.
+ *   --dry-run: consulta e gera as duas mensagens; não grava planilha nem API.
+ *   Frota, veículos e parceiros: API Lanza (fallback: Contratos - frota.xlsx).
+ *   Placas da planilha fora da frota da API são ignoradas.
  *   npx tsx scripts/atualizarRealInfrator.ts [--placa PLACA] [--dry-run]
  *   npx tsx scripts/atualizarRealInfrator.ts --planilha "CAMINHO.xlsx"   (outro arquivo)
  *   npx tsx scripts/atualizarRealInfrator.ts --placa PLACA --so-prazo [--dry-run]   (sem login: só prazo vencido)
@@ -28,6 +35,8 @@ import WebSocket from "ws";
 
 import { nomeProprio, parseTituloVeiculo } from "../src/lib/principalCondutorPeriodo.js";
 import { apiRequest } from "./lib/apiLanza.js";
+import { irParaHome, lerVeiculoCelular, nomeContaNoCelular, type LeituraCelular } from "./lib/celularCnh.js";
+import { carregarFrota, type FrotaCarregada, type VeiculoFrota } from "./lib/frotaFonte.js";
 import { montarMensagemMulta, SEM_INDICACAO } from "./lib/mensagemMultaWhatsapp.js";
 
 const PORT = 9333;
@@ -45,6 +54,11 @@ const TEXTO_SECAO = "Indicação de Real Infrator";
 // Contas gov.br da frota: 1 Lanza (certificado A1), 2 Felipe, 3 Regiane, 4 Ana.
 // Não procurar uma quinta.
 const MAX_CONTAS = 4;
+// Nome usado em --conta -> número da conta no portal.
+const CONTAS: Record<string, number> = { empresa: 1, felipe: 2, regiane: 3, ana: 4 };
+// Nome que aparece na tela inicial do CNH Digital, para conferir a conta logada no celular.
+// Preencha as outras contas quando souber o nome exibido no app.
+const NOME_CELULAR: Record<string, string> = { ana: "ANA" };
 
 const CHROME_CANDS = [
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
@@ -416,6 +430,16 @@ async function abrirBase(): Promise<boolean> {
 const PLACA_NOVA: Record<string, string> = {
   QHD7098: "QHD7A98",
 };
+
+/** Veículo da frota (API, ou contrato no fallback) para a placa da planilha. */
+function frotaDaPlaca(frota: FrotaCarregada, placa: string): VeiculoFrota | undefined {
+  return frota.veiculos.get(placa) ?? (PLACA_NOVA[placa] ? frota.veiculos.get(PLACA_NOVA[placa]) : undefined);
+}
+
+/** Parceiro da multa: o da API (vínculo do veículo). Sem vínculo, a aba da planilha. */
+function parceiroDaLinha(linha: Linha, frota: FrotaCarregada): string {
+  return frotaDaPlaca(frota, linha.placa)?.parceiro || linha.sheet;
+}
 
 /** Na tela base, clica no cartão do veículo. Falso se a conta não tem essa placa. */
 async function abrirVeiculo(placa: string): Promise<boolean> {
@@ -795,38 +819,93 @@ function situacaoDoPortal(status: string | null): string | null {
     .replace(/^Real infrator indicado$/i, "Indicado");
 }
 
+/** Plano da execução: quais contas e por qual aplicação. */
+type Plano = { contas: number[]; app: "web" | "mobile" };
+
+const NOME_DA_CONTA = (conta: number): string =>
+  Object.keys(CONTAS).find((k) => CONTAS[k] === conta) ?? String(conta);
+
+/** Confere se o celular está logado na conta pedida. Não grava nada. */
+async function celularNaConta(nome: string): Promise<boolean> {
+  const esperado = NOME_CELULAR[nome];
+  if (!esperado) {
+    console.error(`Celular: nome da conta "${nome}" não configurado (NOME_CELULAR). Pulando esta conta.`);
+    return false;
+  }
+  if (!(await irParaHome())) {
+    console.error("Celular: não achei a tela inicial do CNH Digital. Pulando esta conta.");
+    return false;
+  }
+  const logado = nomeContaNoCelular();
+  if (logado !== esperado) {
+    console.error(
+      `Celular logado como "${logado ?? "?"}", não "${esperado}". Troque a conta no CNH Digital. Pulando esta conta.`,
+    );
+    return false;
+  }
+  console.log(`Celular: conta ${esperado} confirmada.`);
+  return true;
+}
+
+/** Lê uma placa pelo SENATRAN web ou pelo celular, no mesmo formato. */
+async function lerPlacaNaConta(placa: string, autos: string[], celular: boolean): Promise<LeituraVeiculo> {
+  if (!celular) return lerVeiculo(placa, autos);
+  const r = await lerVeiculoCelular(placa, autos);
+  const lidos = new Map<string, Leitura>();
+  for (const [auto, l] of r.lidos as Map<string, LeituraCelular>) {
+    lidos.set(auto, { carregou: true, prazo: null, secao: l.secao, nome: l.nome, status: l.status });
+  }
+  return { achou: r.achou, lidos, naoListados: r.naoListados, cortados: false };
+}
+
 async function consultarContas(
   veiculos: Map<string, Veiculo>,
   linhas: Linha[],
   arquivo: string,
   gravar: boolean,
+  plano: Plano,
 ): Promise<{ lidos: Map<string, Infracao>; fora: string[] }> {
   const lidos = new Map<string, Infracao>();
   // Cada conta lê todas as placas da planilha: a placa pode estar em qualquer conta.
   const todas = [...veiculos.keys()];
   const achadas = new Set<string>();
-  let conta = 1;
-  while (conta <= MAX_CONTAS) {
-    console.log(`Conta ${conta}: limpando a sessão antes do login…`);
-    await encerrarSessaoSenatran();
-    const usarCert = CERT_MODO && conta === 1;
-    if (usarCert) {
-      console.log("Conta 1: login automático com o certificado A1 (gov.br).");
-      prepararCertificado();
+  for (const conta of plano.contas) {
+    const nome = NOME_DA_CONTA(conta);
+    let celular = plano.app === "mobile";
+    if (celular) {
+      console.log(`Conta ${conta} (${nome}): leitura pelo celular (CNH Digital).`);
+      if (!(await celularNaConta(nome))) continue;
     } else {
-      console.log("Entre com o gov.br desta conta — a mesma da Carteira Digital.");
-    }
+      console.log(`Conta ${conta} (${nome}): limpando a sessão antes do login…`);
+      await encerrarSessaoSenatran();
+      const usarCert = CERT_MODO && conta === 1;
+      if (usarCert) {
+        console.log("Conta 1: login automático com o certificado A1 (gov.br).");
+        prepararCertificado();
+      } else {
+        console.log(`Entre com o gov.br da conta ${nome} — a mesma da Carteira Digital.`);
+      }
 
-    const logou = await aguardarLogin(usarCert);
-    if (!logou) {
-      console.error("Login no SENATRAN não concluído em 8 minutos.");
-      break;
+      const logou = await aguardarLogin(usarCert);
+      if (!logou) {
+        console.error(`Login web da conta ${nome} não concluído em 8 minutos. Tentando pelo celular.`);
+        if (!(await celularNaConta(nome))) continue;
+        celular = true;
+      }
     }
 
     let novos = 0;
     for (const placa of todas) {
       const v = veiculos.get(placa)!;
-      const r = await lerVeiculo(placa, v.autos);
+      // Erro numa placa (ex.: Chrome da porta 9333 fechou) não derruba a execução:
+      // o que já foi lido nesta conta ainda é gravado.
+      let r: LeituraVeiculo;
+      try {
+        r = await lerPlacaNaConta(placa, v.autos, celular);
+      } catch (e) {
+        console.error(`  ${placa}: erro na leitura (${e instanceof Error ? e.message : String(e)}). Pulando.`);
+        continue;
+      }
       if (!r.achou) continue;
       novos++;
       achadas.add(placa);
@@ -853,12 +932,8 @@ async function consultarContas(
       }
     }
     gravarCache(lidos);
-    console.log(`Conta ${conta}: ${novos} veículo(s) lido(s).`);
+    console.log(`Conta ${conta} (${nome}): ${novos} veículo(s) lido(s)${celular ? " pelo celular" : ""}.`);
     if (gravar) await gravarParcial(linhas, lidos, arquivo);
-    conta++;
-  }
-  if (conta > MAX_CONTAS) {
-    console.log(`Limite de ${MAX_CONTAS} contas da frota atingido.`);
   }
   const fora = todas.filter((p) => !achadas.has(p));
   console.log("Encerrando a sessão do SENATRAN…");
@@ -1020,8 +1095,6 @@ async function enviarParaApi(atualizacoes: Atualizacao[]): Promise<void> {
 }
 
 const PASTA_DETRAN = path.resolve("relatorios/_tmp/detran");
-const ARQ_MENSAGENS = path.resolve("relatorios/_tmp/mensagens-multas.txt");
-
 /** Procura o auto dentro do JSON do DETRAN (formato varia, então percorre tudo). */
 function acharPorAuto(o: unknown, auto: string): Record<string, unknown> | null {
   if (Array.isArray(o)) {
@@ -1054,8 +1127,107 @@ function dataHoraDetran(placa: string, auto: string): string | null {
   }
 }
 
-/** Monta a mensagem de WhatsApp de cada multa lida, mostra e salva em relatorios/_tmp. */
-function gerarMensagens(linhas: Linha[], lidos: Map<string, Infracao>, veiculos: Map<string, Veiculo>): void {
+const ARQ_RESUMO = path.resolve("relatorios/_tmp/mensagem-resumo-real-infrator.txt");
+const ARQ_DETALHES = path.resolve("relatorios/_tmp/mensagem-detalhes-real-infrator.txt");
+
+function dataDeHoje(): string {
+  const h = new Date();
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(h.getDate())}/${p(h.getMonth() + 1)}/${h.getFullYear()}`;
+}
+
+/** Grupo do resumo para uma multa lida. */
+type GrupoResumo = "aceito" | "pendente" | "naoAceito" | "semIndicacao";
+
+function grupoDaLeitura(info: Infracao): GrupoResumo {
+  if (info.realInfrator === SEM_INDICACAO || info.realInfrator === "—") return "semIndicacao";
+  const s = (info.situacao ?? "").toLowerCase();
+  if (/expirad|não aceit|nao aceit|recusad/.test(s)) return "naoAceito";
+  if (/pendente|aguard|até/.test(s)) return "pendente";
+  if (/confirmad|aceit/.test(s)) return "aceito";
+  return "pendente";
+}
+
+/** Texto da situação quando não há real infrator (linha ⛔ do resumo). */
+function textoSemIndicacao(situacao: string | null): string {
+  if (!situacao) return "não foi indicado real infrator";
+  if (situacao.startsWith("Prazo expirado")) return "prazo para indicar expirado";
+  const m = situacao.match(/^Prazo até (\d{2}\/\d{2}\/\d{4})/);
+  if (m) return `prazo para indicar até ${m[1]}`;
+  if (/Não permite/i.test(situacao)) return "não permite indicação";
+  return "não foi indicado real infrator";
+}
+
+/** Mensagem resumo: uma linha por veículo e status, como em scripts/mensagens-padrao/real-infrator-resumo.md. */
+function montarResumo(linhas: Linha[], lidos: Map<string, Infracao>, veiculos: Map<string, Veiculo>): string {
+  type Item = { parceiro: string; placa: string; marca: string; nome: string; grupo: GrupoResumo; sit: string | null; prazo: string; qtd: number };
+  const itens = new Map<string, Item>();
+  const semConsulta = new Map<string, { parceiro: string; placa: string; marca: string; qtd: number }>();
+  for (const linha of linhas) {
+    const marca = veiculos.get(linha.placa)?.marca ?? linha.marca;
+    const info = lidos.get(linha.auto);
+    if (!info) {
+      const k = `${linha.sheet}|${linha.placa}`;
+      const s = semConsulta.get(k) ?? { parceiro: linha.sheet, placa: linha.placa, marca, qtd: 0 };
+      s.qtd++;
+      semConsulta.set(k, s);
+      continue;
+    }
+    const grupo = grupoDaLeitura(info);
+    const nome = grupo === "semIndicacao" ? "" : nomeProprio(info.realInfrator);
+    const k = `${grupo}|${linha.sheet}|${linha.placa}|${nome}|${info.situacao ?? ""}`;
+    const it = itens.get(k) ?? {
+      parceiro: linha.sheet,
+      placa: linha.placa,
+      marca,
+      nome,
+      grupo,
+      sit: info.situacao,
+      prazo: linha.prazoIndicacao,
+      qtd: 0,
+    };
+    it.qtd++;
+    itens.set(k, it);
+  }
+
+  const ordem = (a: { parceiro: string; placa: string }, b: { parceiro: string; placa: string }) =>
+    a.parceiro.localeCompare(b.parceiro, "pt-BR") || a.placa.localeCompare(b.placa);
+  const linhaDe = (it: Item): string => {
+    const infr = it.qtd === 1 ? "1 infração" : `${it.qtd} infrações`;
+    const base = `${it.parceiro} - ${it.placa} - ${it.marca}`;
+    if (it.grupo === "semIndicacao") return `⛔ ${base}: ${textoSemIndicacao(it.sit)} (${infr})`;
+    if (it.grupo === "aceito") return `✅ ${base}: ${it.nome} (aceito, ${infr})`;
+    if (it.grupo === "naoAceito") return `🚫 ${base}: ${it.nome} (aceite expirado${it.prazo ? ` ${it.prazo}` : ""}, ${infr})`;
+    return `⚠️ ${base}: ${it.nome} (aceite até ${it.prazo || "—"}, ${infr})`;
+  };
+
+  const secoes: string[] = [];
+  const bloco = (titulo: string, grupo: GrupoResumo) => {
+    const lista = [...itens.values()].filter((i) => i.grupo === grupo).sort(ordem);
+    if (lista.length) secoes.push(`*${titulo}:*\n${lista.map(linhaDe).join("\n")}`);
+  };
+  bloco("Aceito", "aceito");
+  bloco("Pendente", "pendente");
+  bloco("Não aceito", "naoAceito");
+  bloco("Sem indicação", "semIndicacao");
+  const semConsultaLista = [...semConsulta.values()].sort(ordem);
+  if (semConsultaLista.length) {
+    secoes.push(
+      `*Sem consulta no SENATRAN:*\n${semConsultaLista
+        .map((s) => `❔ ${s.parceiro} - ${s.placa} - ${s.marca} (${s.qtd === 1 ? "1 infração" : `${s.qtd} infrações`})`)
+        .join("\n")}`,
+    );
+  }
+  return [
+    `*Resumo Indicação Real infrator - consulta ${dataDeHoje()}*`,
+    "Legenda: ✅ aceito | ⚠️ pendente | 🚫 não aceito | ⛔ não indicado | ❔ sem consulta",
+    "",
+    secoes.join("\n\n"),
+  ].join("\n") + "\n";
+}
+
+/** Mensagem detalhes: um bloco por multa lida, como em montarMensagemMulta. */
+function montarDetalhes(linhas: Linha[], lidos: Map<string, Infracao>, veiculos: Map<string, Veiculo>): string {
   const blocos: string[] = [];
   for (const linha of linhas) {
     const info = lidos.get(linha.auto);
@@ -1077,16 +1249,58 @@ function gerarMensagens(linhas: Linha[], lidos: Map<string, Infracao>, veiculos:
       }),
     );
   }
-  if (blocos.length === 0) return;
-  const texto = blocos.join("\n\n") + "\n";
-  fs.mkdirSync(path.dirname(ARQ_MENSAGENS), { recursive: true });
-  fs.writeFileSync(ARQ_MENSAGENS, texto, "utf8");
-  console.log(`\n--- Mensagens para o WhatsApp (salvas em ${ARQ_MENSAGENS}) ---\n\n${texto}`);
+  if (blocos.length === 0) return "";
+  return `*Detalhes Indicação Real infrator - consulta ${dataDeHoje()}*\n\n` + blocos.join("\n\n\n") + "\n";
+}
+
+/** Gera as duas mensagens (resumo e detalhes), mostra e salva em relatorios/_tmp. */
+function gerarMensagens(
+  linhas: Linha[],
+  lidos: Map<string, Infracao>,
+  veiculos: Map<string, Veiculo>,
+  frota: FrotaCarregada,
+): void {
+  // Parceiro vem da frota (API). Cópia só para as mensagens: a gravação usa a aba original.
+  const comParceiro = linhas.map((l) => ({ ...l, sheet: parceiroDaLinha(l, frota) }));
+  const resumo = montarResumo(comParceiro, lidos, veiculos);
+  const detalhes = montarDetalhes(comParceiro, lidos, veiculos);
+  fs.mkdirSync(path.dirname(ARQ_RESUMO), { recursive: true });
+  fs.writeFileSync(ARQ_RESUMO, resumo, "utf8");
+  console.log(`\n--- Mensagem 1: resumo (salva em ${ARQ_RESUMO}) ---\n\n${resumo}`);
+  if (detalhes) {
+    fs.writeFileSync(ARQ_DETALHES, detalhes, "utf8");
+    console.log(`--- Mensagem 2: detalhes (salva em ${ARQ_DETALHES}) ---\n\n${detalhes}`);
+  }
+}
+
+/** Lê --conta (ana | empresa | felipe | regiane) e --app (web | mobile). Sem parâmetro: todas, pela web. */
+function lerPlano(args: string[]): Plano {
+  const valor = (flag: string): string | null => {
+    const i = args.indexOf(flag);
+    if (i < 0) return null;
+    const v = (args[i + 1] ?? "").trim().toLowerCase();
+    if (!v || v.startsWith("--")) throw new Error(`Informe um valor para ${flag}.`);
+    return v;
+  };
+  const conta = valor("--conta");
+  const app = valor("--app") ?? "web";
+  if (conta && !(conta in CONTAS)) {
+    throw new Error(`--conta inválida: "${conta}". Use: ${Object.keys(CONTAS).join(", ")}.`);
+  }
+  if (app !== "web" && app !== "mobile") throw new Error(`--app inválido: "${app}". Use: web ou mobile.`);
+  if (app === "mobile" && !conta) {
+    throw new Error("--app mobile precisa de --conta: o celular está logado em uma conta só.");
+  }
+  return {
+    contas: conta ? [CONTAS[conta]!] : [1, 2, 3, 4],
+    app,
+  };
 }
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const dryRun = args.includes("--dry-run");
+  const plano = lerPlano(args);
   const placaIdx = args.indexOf("--placa");
   const placaFiltro =
     placaIdx >= 0 ? String(args[placaIdx + 1] ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "") : "";
@@ -1098,8 +1312,18 @@ async function main(): Promise<void> {
 
   let linhas = await lerLinhas(arquivo);
   if (placaFiltro) linhas = linhas.filter((l) => l.placa === placaFiltro);
+  // Frota, veículos e parceiros vêm da API; a planilha de contrato é só fallback.
+  const frota = await carregarFrota();
+  console.log(
+    `Frota: ${frota.veiculos.size} veículo(s) pela ${frota.fonte === "api" ? "API Lanza" : "planilha de contrato (fallback)"}.`,
+  );
+  if (frota.aviso) console.log(`  ${frota.aviso}`);
+  const foraDaFrota = [...new Set(linhas.filter((l) => !frotaDaPlaca(frota, l.placa)).map((l) => l.placa))];
+  if (foraDaFrota.length) console.log(`Fora da frota (ignoradas): ${foraDaFrota.join(", ")}`);
+  linhas = linhas.filter((l) => frotaDaPlaca(frota, l.placa));
   const veiculos = agruparVeiculos(linhas);
-  if (veiculos.size === 0) throw new Error("Nenhuma multa na planilha.");
+  for (const [placa, v] of veiculos) v.marca = frotaDaPlaca(frota, placa)?.marca || v.marca;
+  if (veiculos.size === 0) throw new Error("Nenhuma multa de veículo da frota na planilha.");
 
   if (args.includes("--so-prazo")) {
     // Sem login: só atualiza o que o próprio prazo da planilha já decide.
@@ -1123,7 +1347,8 @@ async function main(): Promise<void> {
   }
   console.log(`Multas na planilha: ${linhas.length} em ${veiculos.size} veículo(s).`);
 
-  const lido = await consultarContas(veiculos, linhas, arquivo, !dryRun);
+  if (dryRun) console.log("DRY-RUN: consulta no SENATRAN e mensagens. Nada gravado na planilha nem na API.");
+  const lido = await consultarContas(veiculos, linhas, arquivo, !dryRun, plano);
   gravarCache(lido.lidos);
   const lidos = fs.existsSync(CACHE) ? lerCache() : lido.lidos;
   console.log(`Lidas nesta execução: ${lido.lidos.size}. Sem leitura: ${lido.fora.length} veículo(s).`);
@@ -1131,7 +1356,7 @@ async function main(): Promise<void> {
     console.log(`Ainda sem leitura (entre de novo com o possuidor): ${lido.fora.join(", ")}`);
   }
 
-  gerarMensagens(linhas, lidos, veiculos);
+  gerarMensagens(linhas, lidos, veiculos, frota);
   const atualizacoes = montarAtualizacoes(linhas, lidos);
   imprimir(atualizacoes);
   if (atualizacoes.length === 0) {

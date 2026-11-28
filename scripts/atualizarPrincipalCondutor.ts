@@ -23,6 +23,9 @@ import path from "node:path";
 import ExcelJS from "exceljs";
 import WebSocket from "ws";
 
+import { apiRequest } from "./lib/apiLanza.js";
+import { compactPlaca } from "../src/lib/placa.js";
+
 import {
   parseTituloVeiculo,
   textoPrincipalNoPeriodo,
@@ -954,26 +957,108 @@ const RESUMO_SEM_INDICACAO: [string, string, string][] = [
   ["Luiz Paulo", "RAH4F54", "Fiat/Mobi"],
 ];
 
-function montarResumoWhatsApp(): string {
+/** Data de hoje no formato dd/mm/aaaa (usada nos títulos das mensagens). */
+function dataHoje(): string {
+  return new Date().toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
+}
+
+// Frota: a API Lanza é a fonte (veículos de locação ativos, com parceiro e RENAVAM).
+// Se a API falhar, a planilha vira fallback (placa/RENAVAM/marca do título e parceiro = aba).
+type Veiculo = { placa: string; renavam: string; marca: string; parceiro: string };
+type FrotaFonte = { origem: "API Lanza" | "planilha"; veiculos: Map<string, Veiculo>; aviso?: string };
+
+type VeiculoApi = { id?: string; placa?: string; renavam?: string | number | null; marcaModelo?: string | null };
+
+async function listaApi<T>(caminho: string): Promise<T[]> {
+  const r = await apiRequest<unknown>("GET", caminho);
+  return (Array.isArray(r) ? r : ((r as { items?: T[] } | null)?.items ?? [])) as T[];
+}
+
+async function frotaDaApi(): Promise<Map<string, Veiculo>> {
+  const veiculos = await listaApi<VeiculoApi>("/api/veiculos?ativo=true&tipoFrota=locacao");
+  const parceiros = await listaApi<{ id: string; nome: string }>("/api/parceiros");
+  const vinculos = await listaApi<{ veiculoId: string; parceiroId: string }>("/api/parceiros/vinculos");
+  const nomePorId = new Map(parceiros.map((p) => [p.id, p.nome]));
+  const parceiroPorVeiculo = new Map<string, string>();
+  for (const v of vinculos) {
+    const nome = nomePorId.get(v.parceiroId);
+    if (nome) parceiroPorVeiculo.set(v.veiculoId, nome);
+  }
+  const out = new Map<string, Veiculo>();
+  for (const v of veiculos) {
+    const placa = compactPlaca(v.placa ?? "");
+    if (!placa) continue;
+    const renavam = String(v.renavam ?? "").replace(/\D/g, "");
+    out.set(placa, {
+      placa,
+      renavam: renavam ? renavam.padStart(11, "0") : "",
+      marca: v.marcaModelo?.trim() ?? "",
+      parceiro: parceiroPorVeiculo.get(v.id ?? "") ?? "Sem parceiro",
+    });
+  }
+  if (out.size === 0) throw new Error("API Lanza devolveu 0 veículos de locação ativos");
+  return out;
+}
+
+async function carregarFrota(linhas: Linha[]): Promise<FrotaFonte> {
+  try {
+    return { origem: "API Lanza", veiculos: await frotaDaApi() };
+  } catch (e) {
+    const aviso = e instanceof Error ? e.message : String(e);
+    const veiculos = new Map<string, Veiculo>();
+    for (const l of linhas) {
+      if (!veiculos.has(l.placa)) {
+        veiculos.set(l.placa, { placa: l.placa, renavam: l.renavam, marca: l.marca, parceiro: l.sheet });
+      }
+    }
+    return { origem: "planilha", veiculos, aviso };
+  }
+}
+
+/** Marca/modelo para a mensagem: "FORD/FIESTA FLEX" -> "Ford/Fiesta Flex" (palavras com até 3 letras ficam em maiúsculas). */
+function formatarMarca(marcaModelo: string): string {
+  return marcaModelo
+    .split(/\s+/)
+    .map((w) => {
+      const partes = w.split("/").map((p) =>
+        /\d/.test(p) || p.length <= 3 ? p.toUpperCase() : p.charAt(0).toUpperCase() + p.slice(1).toLowerCase(),
+      );
+      return partes.join("/");
+    })
+    .join(" ");
+}
+
+function montarResumoWhatsApp(frota?: FrotaFonte, porPlaca?: Map<string, ConsultaPc>): string {
+  const naFrota = (placa: string) => !frota || frota.veiculos.has(placa);
+  const info = (placa: string, parceiro: string, modelo: string) => {
+    const v = frota?.veiculos.get(placa);
+    return { parceiro: v?.parceiro ?? parceiro, modelo: v ? formatarMarca(v.marca) : modelo };
+  };
+  const lidas = frota && porPlaca ? [...frota.veiculos.keys()].filter((p) => porPlaca.has(p)).length : null;
   const linhas: string[] = [
-    "*Principal condutor - consulta (28/11)*",
-    "",
+    `*Resumo Indicação Principal condutor - consulta ${dataHoje()}*`,
     RESUMO_LEGENDA,
-    "",
-    "Lidas no SENATRAN: 6 placas (Lanza, Felipe e Regiane)",
+    lidas === null || !frota
+      ? "Lidas no SENATRAN: 6 placas (Lanza, Felipe e Regiane)"
+      : `Lidas no SENATRAN: ${lidas} de ${frota.veiculos.size} placas (frota: ${frota.origem})`,
     "Lidas no app CNH Digital (Ana): 2 placas",
-    "",
     "*Condutor ativo:*",
   ];
-  for (const [parceiro, placa, modelo, condutor, situacao, nota] of RESUMO_ATIVOS) {
+  for (const [parceiro0, placa, modelo0, condutor, situacao, nota] of RESUMO_ATIVOS) {
+    if (!naFrota(placa)) continue;
+    const { parceiro, modelo } = info(placa, parceiro0, modelo0);
     linhas.push(`✅ ${parceiro} - ${placa} - ${modelo}: ${condutor} (${situacao})${nota ? ` - ${nota}` : ""}`);
   }
-  linhas.push("", "*Pendente:*");
-  for (const [parceiro, placa, modelo, detalhe] of RESUMO_PENDENTES) {
+  linhas.push("*Pendente:*");
+  for (const [parceiro0, placa, modelo0, detalhe] of RESUMO_PENDENTES) {
+    if (!naFrota(placa)) continue;
+    const { parceiro, modelo } = info(placa, parceiro0, modelo0);
     linhas.push(`⚠️ ${parceiro} - ${placa} - ${modelo}: ${detalhe}`);
   }
-  linhas.push("", "*Sem indicacao (sem consulta no SENATRAN):*");
-  for (const [parceiro, placa, modelo] of RESUMO_SEM_INDICACAO) {
+  linhas.push("*Sem indicacao (sem consulta no SENATRAN):*");
+  for (const [parceiro0, placa, modelo0] of RESUMO_SEM_INDICACAO) {
+    if (!naFrota(placa)) continue;
+    const { parceiro, modelo } = info(placa, parceiro0, modelo0);
     linhas.push(`⛔ ${parceiro} - ${placa} - ${modelo}`);
   }
   return linhas.join("\n");
@@ -1001,10 +1086,27 @@ async function main(): Promise<void> {
     throw new Error(`Planilha não encontrada: ${origem ?? "(vazia)"}`);
   }
 
-  let linhas = await lerLinhas(origem);
-  if (placaFiltro) linhas = linhas.filter((l) => l.placa === placaFiltro);
-  const pares = [...new Map(linhas.map((l) => [l.placa, l.renavam])).entries()];
-  if (pares.length === 0) throw new Error("Nenhuma linha de contrato na planilha.");
+  // A planilha traz os contratos (cliente, período, indicado, aceito). Frota, RENAVAM e parceiro vêm da API.
+  const todasLinhas = await lerLinhas(origem);
+  const frota = await carregarFrota(todasLinhas);
+  if (frota.origem === "planilha") {
+    console.log(`API Lanza indisponível (${frota.aviso}). Frota lida da planilha (fallback).`);
+  } else {
+    console.log(`Frota da API Lanza: ${frota.veiculos.size} veículo(s) de locação ativos.`);
+  }
+  const veiculos = [...frota.veiculos.values()].filter((v) => !placaFiltro || v.placa === placaFiltro);
+  const naFrota = new Set(veiculos.map((v) => v.placa));
+  const linhas = todasLinhas.filter((l) => naFrota.has(l.placa));
+  const foraDaFrota = [...new Set(todasLinhas.map((l) => l.placa))].filter(
+    (p) => !frota.veiculos.has(p) && (!placaFiltro || p === placaFiltro),
+  );
+  if (foraDaFrota.length) {
+    console.log(`Planilha com placa fora da frota (não consultada nem gravada): ${foraDaFrota.join(", ")}`);
+  }
+  const semRenavam = veiculos.filter((v) => !v.renavam).map((v) => v.placa);
+  if (semRenavam.length) console.log(`Sem RENAVAM (não consultada): ${semRenavam.join(", ")}`);
+  const pares = veiculos.filter((v) => v.renavam).map((v) => [v.placa, v.renavam] as [string, string]);
+  if (pares.length === 0) throw new Error("Nenhum veículo de locação para consultar.");
 
   let porPlaca: Map<string, ConsultaPc>;
   let fora: string[] = [];
@@ -1038,28 +1140,32 @@ async function main(): Promise<void> {
   }
 
   const atualizacoes = montarAtualizacoes(linhas, porPlaca);
-  imprimir(atualizacoes);
+  // Saída padrão: só a mensagem resumo. O detalhe por placa fica com --detalhe.
+  if (args.includes("--detalhe")) {
+    console.log(`*Detalhes Indicação Principal condutor - consulta ${dataHoje()}*`);
+    imprimir(atualizacoes);
+  }
   if (fora.length) {
     console.log(`Ainda sem leitura (entre de novo com o possuidor): ${fora.join(", ")}`);
   }
-  if (atualizacoes.length === 0) {
-    console.log("Nenhuma linha mudou.");
-    return;
-  }
   if (dryRun) {
     console.log("\n(DRY-RUN — nada gravado. Rode sem --dry-run para aplicar.)");
+    console.log(montarResumoWhatsApp(frota, porPlaca));
     return;
   }
   let falhou = false;
-  for (const arquivo of arquivos) {
-    try {
-      gravarPlanilha(arquivo, atualizacoes);
-      console.log(`Gravado: ${arquivo}`);
-    } catch (e) {
-      falhou = true;
-      console.error(e instanceof Error ? e.message : String(e));
+  if (atualizacoes.length > 0) {
+    for (const arquivo of arquivos) {
+      try {
+        gravarPlanilha(arquivo, atualizacoes);
+        console.log(`Gravado: ${arquivo}`);
+      } catch (e) {
+        falhou = true;
+        console.error(e instanceof Error ? e.message : String(e));
+      }
     }
   }
+  console.log(montarResumoWhatsApp(frota, porPlaca));
   if (falhou) process.exit(1);
 }
 

@@ -1,18 +1,21 @@
 # Modelo: mensagem detalhes do principal condutor (WhatsApp)
 
-Um bloco por linha da planilha que mudou. Só sai com a flag `--detalhe` do `scripts/atualizarPrincipalCondutor.ts`. Asteriscos ficam no texto (negrito do WhatsApp).
+Um bloco por linha da planilha que mudou. Um título no topo. Só sai com a flag `--detalhe` do `scripts/atualizarPrincipalCondutor.ts`. Asteriscos ficam no texto (negrito do WhatsApp).
 
 ```
+*Detalhes Indicação Principal condutor - consulta dd/mm/aaaa*
+
 *Parceiro - PLACA - Marca/Modelo*
 Cliente: Nome do cliente (dd/mm/aaaa a dd/mm/aaaa)
 Indicado: texto da situação no período
 Aceito: Antes -> Depois
-...
 ```
 
 Exemplo real (saída do script):
 
 ```
+*Detalhes Indicação Principal condutor - consulta 28/11/2026*
+
 Felipe | QJB0I83 - VW/FOX CONNECT MB GNV | LEANDRO DA ROSA RODRIGUES
   Aceito: Nao -> Sim, ativo
   Indicada no periodo. Aceita em 23/11/2026 as 09:03. Segue ativa.

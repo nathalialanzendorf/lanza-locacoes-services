@@ -3,6 +3,8 @@
 Uma mensagem para a frota toda, com uma seção por status. Asteriscos ficam no texto (negrito do WhatsApp).
 
 ```
+*Resumo Infrações - consulta dd/mm/aaaa*
+
 *Pagas:*
 ✅ Parceiro - PLACA - X infrações - R$ x.xxx,xx
 ...
@@ -27,7 +29,7 @@ Uma mensagem para a frota toda, com uma seção por status. Asteriscos ficam no 
 Regras:
 
 - Uma linha por veículo em cada seção, ordenada pelo nome do parceiro.
-- Placa sem hífen (FHG0B73). Parceiro como no cadastro de `database/parceiro-veiculo.json`.
+- Placa sem hífen (FHG0B73). Parceiro como no cadastro da API Lanza (`GET /api/parceiros/vinculos`).
 - "1 infração" no singular; "X infrações" no plural. Valor com ponto de milhar e vírgula decimal.
 - Pagas, Justificada e Advertida: só autuações a partir de 01/01/2024, com status do DETRAN (`historicoInfracoes`). Não repetir a mesma infração (mesmo número de auto).
 - Em aberto: status "Em aberto" no DETRAN (`infracoes`), sem as infrações da seção Em recurso.

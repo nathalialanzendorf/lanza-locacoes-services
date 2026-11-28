@@ -3,6 +3,8 @@
 Um bloco por infração. Um cabeçalho por veículo. Uma linha em branco entre blocos. Asteriscos ficam no texto (negrito do WhatsApp).
 
 ```
+*Detalhes Infrações  - consulta dd/mm/aaaa*
+
 *Multas - Parceiro*
 *PLACA - Marca/Modelo*
 Auto:
@@ -26,7 +28,7 @@ Status e ícone (o mesmo ícone do resumo):
 
 Regras:
 
-- Um cabeçalho `*Multas - Parceiro*` por veículo, com o nome do parceiro (ou `Sem parceiro`, depois de conferir `database/parceiro-veiculo.json`).
+- Um cabeçalho `*Multas - Parceiro*` por veículo, com o nome do parceiro (ou `Sem parceiro`, depois de conferir o vínculo na API Lanza, `GET /api/parceiros/vinculos`). Marca/modelo também vem da API Lanza.
 - Placa com hífen e marca/modelo: `IYR-8F19 - Peugeot/2008 Style EAT6`.
 - `Auto`: número do auto de infração, como no DETRAN, sem espaços.
 - `Descrição`: texto da infração, como no DETRAN.

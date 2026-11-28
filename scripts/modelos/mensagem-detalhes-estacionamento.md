@@ -3,6 +3,8 @@
 Um bloco por veículo, com um aviso por linha de detalhe. Uma linha em branco entre blocos. Asteriscos ficam no texto (negrito do WhatsApp).
 
 ```
+*Detalhes Débitos Estacionamento - consulta dd/mm/aaaa*
+
 *Parceiro*
 PLACA - Modelo
 
@@ -17,6 +19,8 @@ Total: X estacionamentos | R$ x,xx
 Exemplo:
 
 ```
+*Detalhes Débitos Estacionamento - consulta 28/11/2026*
+
 *Felipe*
 OZC0B50 - Focus
 
@@ -37,8 +41,9 @@ Status do aviso (vem do SigaPay, coluna Status da planilha de débitos):
 
 Regras:
 
-- Um bloco por veículo, com o parceiro como no cadastro do app (`Parceiro` em negrito).
-- Placa com hífen e modelo: `OZC0B50 - Focus`.
+- Título `*Detalhes Débitos Estacionamento - consulta dd/mm/aaaa*` no topo da mensagem, uma vez só.
+- Um bloco por veículo, com o parceiro como no cadastro do app em negrito (`*Parceiro*`).
+- Placa sem hífen e modelo curto, só o nome (Focus, Sandero): `OZC0B50 - Focus`.
 - Ordenar os avisos de cada veículo por data.
 - `Data`: data e hora local da notificação (horário de Brasília), não o horário UTC gravado na planilha.
 - `Valor`: em reais, com vírgula decimal. Sem valor informado: `sem valor informado`.

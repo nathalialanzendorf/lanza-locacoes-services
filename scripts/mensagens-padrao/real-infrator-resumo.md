@@ -3,7 +3,7 @@
 Cabeçalho com a data da consulta. Ícones: ✅ aceito | ⚠️ pendente | 🚫 não aceito | ⛔ não indicado | ❔ sem consulta.
 
 ```
-*Real infrator - consulta (28/11)*
+*Resumo Indicação Real infrator - consulta dd/mm/aaaa*
 Legenda: ✅ aceito | ⚠️ pendente | 🚫 não aceito | ⛔ não indicado | ❔ sem consulta
 
 *Aceito:*

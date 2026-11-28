@@ -1,11 +1,12 @@
 /**
  * Envia para a API Lanza (`POST /api/sync/pedagios`) um JSON de débitos já capturado
- * por lerDebitosPedagioCdp.ts e, em seguida, atualiza a planilha no Drive.
- * Não acessa o portal nem o Postgres.
+ * por lerDebitosPedagioCdp.ts, atualiza a planilha no Drive e gera as mensagens
+ * (resumo e detalhes). Não acessa o portal nem o Postgres.
  *
  * Uso, a partir de lanza-locacoes-services:
  *   npx tsx scripts/gravarDebitosPedagio.ts <arquivo.json> [--dry-run]
- * --dry-run: a API só simula; a planilha não é gerada.
+ * --dry-run: a API só simula, a planilha não é gravada e as duas mensagens são
+ * apenas geradas e mostradas.
  */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -35,9 +36,9 @@ async function main(): Promise<void> {
   );
   for (const a of (resp.avisos as string[] | undefined) ?? []) console.log(`  aviso: ${a}`);
 
-  if (dryRun) return;
-
-  const r = spawnSync("npx", ["tsx", "scripts/planilhaDebitosPedagio.ts", caminho], {
+  // Dry-run: a planilha não é gravada; o script só gera e imprime as mensagens.
+  const argsPlanilha = dryRun ? ["--dry-run"] : [];
+  const r = spawnSync("npx", ["tsx", "scripts/planilhaDebitosPedagio.ts", caminho, ...argsPlanilha], {
     stdio: "inherit",
     shell: true,
   });

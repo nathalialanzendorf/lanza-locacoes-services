@@ -5,11 +5,16 @@
  *     cabeçalho azul e as passagens em aberto; linhas vencidas em vermelho.
  *
  * Lê o JSON salvo por lerDebitosPedagioCdp.ts e os dados de veículos, parceiros e
- * vínculos pela API Lanza (sem Postgres). Não acessa o portal.
+ * vínculos pela API Lanza (sem Postgres). Não acessa o portal. Se a API não
+ * responder, usa "Contratos - frota.xlsx" como fallback (frota, modelo e parceiro).
+ *
+ * Também gera as duas mensagens de WhatsApp (resumo e detalhes) em
+ * .cache/pedagio-digital/mensagem-resumo.txt e mensagem-detalhada.txt.
  *
  * Uso, a partir de lanza-locacoes-services:
- *   npx tsx scripts/planilhaDebitosPedagio.ts [arquivo.json]
+ *   npx tsx scripts/planilhaDebitosPedagio.ts [arquivo.json] [--dry-run]
  * Sem argumento, usa o debitos-*.json mais recente.
+ * --dry-run: não grava a planilha; só gera e mostra as duas mensagens.
  * Pasta de destino: PEDAGIO_PLANILHA_DIR (padrão: G:\My Drive\Lanza Locações).
  */
 import fs from "node:fs";
@@ -51,7 +56,7 @@ type Grupo = { itens?: Item[] };
 type Veiculo = { id?: string; placa?: string; marcaModelo?: string; anoModelo?: string };
 type Vinculo = { veiculoId?: string; parceiroId?: string };
 type Parceiro = { id?: string; nome?: string };
-type InfoPlaca = { modelo: string; parceiro: string };
+type InfoPlaca = { modelo: string; marcaModelo: string; parceiro: string };
 
 const SEM_PARCEIRO = "Sem parceiro";
 
@@ -64,6 +69,7 @@ const PARCEIRO_MANUAL: Record<string, string> = {
 /** Placa antiga → placa atual (Mercosul). As passagens da antiga entram no veículo atual. */
 const PLACA_ANTIGA: Record<string, string> = {
   QJB0883: "QJB0I83",
+  QHD7098: "QHD7A98",
 };
 
 /** Placa do portal → placa de referência (considera a troca de placa). */
@@ -100,7 +106,7 @@ function dataIso(iso?: string): Date | null {
  * Modelo, parceiro e nome de cada placa, lidos da API; e a lista de placas
  * ativas da frota (para incluir na planilha os veículos sem débito).
  */
-async function carregarInfoPorPlaca(): Promise<{ info: Map<string, InfoPlaca>; ativas: string[] }> {
+async function carregarInfoDaApi(): Promise<{ info: Map<string, InfoPlaca>; ativas: string[] }> {
   const [veicR, vincR, parcR] = await Promise.all([
     apiRequest<unknown>("GET", "/api/veiculos"),
     apiRequest<unknown>("GET", "/api/parceiros/vinculos"),
@@ -117,12 +123,85 @@ async function carregarInfoPorPlaca(): Promise<{ info: Map<string, InfoPlaca>; a
     if (!chave) continue;
     info.set(chave, {
       modelo: [v.marcaModelo, v.anoModelo].filter(Boolean).join(" ").trim(),
+      marcaModelo: (v.marcaModelo ?? "").trim(),
       parceiro: parceiroDoVeiculo.get(v.id ?? "") || "",
     });
     const tipoIncluido = v.tipoFrota === "locacao" || v.tipoFrota === "particular";
     if (v.ativo !== false && tipoIncluido) ativas.push(chave);
   }
   return { info, ativas };
+}
+
+/** Planilha de contratos da frota (fallback quando a API Lanza não responde). */
+const CAMINHO_CONTRATOS =
+  process.env.CONTRATOS_FROTA_XLSX?.trim() || path.join(PASTA_PLANILHA, "Contratos - frota.xlsx");
+
+function textoDaCelula(v: ExcelJS.CellValue): string {
+  if (v == null) return "";
+  if (typeof v === "object") {
+    if ("richText" in v && Array.isArray(v.richText)) return v.richText.map((p) => p.text ?? "").join("");
+    if ("text" in v && typeof v.text === "string") return v.text;
+    if ("result" in v && v.result != null) return textoDaCelula(v.result as ExcelJS.CellValue);
+    return "";
+  }
+  return String(v);
+}
+
+/** Frota, modelo e parceiro a partir de "Contratos - frota.xlsx" (contrato com início mais recente por placa). */
+async function carregarInfoDoContrato(): Promise<{ info: Map<string, InfoPlaca>; ativas: string[] }> {
+  if (!fs.existsSync(CAMINHO_CONTRATOS)) {
+    throw new Error(`Planilha de contratos não encontrada: ${CAMINHO_CONTRATOS}`);
+  }
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.readFile(CAMINHO_CONTRATOS);
+  const ws = wb.worksheets[0];
+  if (!ws) throw new Error("Planilha de contratos sem abas.");
+
+  const col: Record<string, number> = {};
+  ws.getRow(1).eachCell((c, n) => {
+    col[textoDaCelula(c.value).trim().toLowerCase()] = n;
+  });
+  const cPlaca = col["placa"];
+  const cParceiro = col["parceiro"];
+  const cModelo = col["marca/modelo"];
+  const cInicio = col["início"] ?? col["inicio"];
+  if (!cPlaca || !cParceiro) throw new Error('Planilha de contratos sem colunas "Placa" e "Parceiro".');
+
+  const info = new Map<string, InfoPlaca>();
+  const inicios = new Map<string, number>();
+  for (let r = 2; r <= ws.rowCount; r++) {
+    const row = ws.getRow(r);
+    const placa = compactPlaca(textoDaCelula(row.getCell(cPlaca).value));
+    const parceiro = textoDaCelula(row.getCell(cParceiro).value).trim();
+    if (!placa || !parceiro) continue;
+    const vInicio = cInicio ? row.getCell(cInicio).value : null;
+    let inicio = 0;
+    if (vInicio instanceof Date) {
+      inicio = vInicio.getTime();
+    } else {
+      const m = textoDaCelula(vInicio).match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+      if (m) inicio = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1])).getTime();
+    }
+    if (info.has(placa) && inicio < (inicios.get(placa) ?? 0)) continue;
+    const modelo = cModelo ? textoDaCelula(row.getCell(cModelo).value).trim() : "";
+    info.set(placa, { modelo, marcaModelo: modelo, parceiro });
+    inicios.set(placa, inicio);
+  }
+  return { info, ativas: [...info.keys()] };
+}
+
+/**
+ * Frota, modelo e parceiro: sempre pela API Lanza Locações. A planilha de contratos
+ * só entra como fallback se a API não responder.
+ */
+async function carregarInfoPorPlaca(): Promise<{ info: Map<string, InfoPlaca>; ativas: string[] }> {
+  try {
+    return await carregarInfoDaApi();
+  } catch (e) {
+    const motivo = e instanceof Error ? e.message : String(e);
+    console.warn(`API Lanza indisponível (${motivo}). Usando fallback: ${CAMINHO_CONTRATOS}`);
+    return await carregarInfoDoContrato();
+  }
 }
 
 /** Nome de aba válido no Excel: sem \ / ? * [ ] :, até 31 caracteres, único. */
@@ -161,7 +240,7 @@ function reais(valor: number): string {
 }
 
 function passagens(qtd: number): string {
-  return `${qtd} ${qtd === 1 ? "passagem" : "passagens"}`;
+  return `${qtd} ${qtd === 1 ? "pedágio" : "pedágios"}`;
 }
 
 /** "dd/mm/aa hh:mm" a partir da data do portal. */
@@ -170,6 +249,27 @@ function dataCurta(iso?: string): string {
   if (!d) return "";
   const p = (n: number) => String(n).padStart(2, "0");
   return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${String(d.getFullYear()).slice(2)} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/** "PEUGEOT/2008 STYLE EAT6" → "Peugeot 2008"; "VW/NOVO GOL TL" → "VW Gol". */
+function modeloCurto(marcaModelo: string): string {
+  const [marcaRaw = "", ...resto] = marcaModelo.split("/");
+  const marca = marcaRaw.trim();
+  const marcaTxt = marca.length <= 2 ? marca.toUpperCase() : marca.charAt(0).toUpperCase() + marca.slice(1).toLowerCase();
+  const palavras = resto.join("/").trim().split(/\s+/).filter((w) => w && w.toUpperCase() !== "NOVO");
+  const primeira = palavras[0] ?? "";
+  const modeloTxt = /\d/.test(primeira)
+    ? primeira
+    : primeira.charAt(0).toUpperCase() + primeira.slice(1).toLowerCase();
+  return [marcaTxt, modeloTxt].filter(Boolean).join(" ");
+}
+
+/** Ícone e texto do status do pedágio, no mesmo padrão do modelo de infrações. */
+function statusPedagio(i: Item): string {
+  if (i.status === "AGUARDANDO_PAGAMENTO") {
+    return `⚠️ ${i.vencida ? "Vencido - " : ""}Aguardando pagamento`;
+  }
+  return i.status ?? "";
 }
 
 function somar(lst: Item[]): { qtd: number; valor: number } {
@@ -183,6 +283,7 @@ function somar(lst: Item[]): { qtd: number; valor: number } {
  */
 function montarMensagens(
   porParceiro: Map<string, Map<string, Item[]>>,
+  info: Map<string, InfoPlaca>,
   dataConsulta: string,
 ): { resumo: string; detalhado: string } {
   const parceiros = [...porParceiro.entries()]
@@ -198,36 +299,34 @@ function montarMensagens(
   const todos = parceiros.flatMap((p) => p.placas.flatMap(([, l]) => l));
   const total = somar(todos);
   const cabecalho = [
-    `*Débitos Pedágio - consulta ${dataConsulta}*`,
+    `*Detalhes Débitos Pedágio - consulta ${dataConsulta}*`,
     `Total: *${passagens(total.qtd)}* | *${reais(total.valor)}*`,
   ];
 
-  const resumo: string[] = [...cabecalho];
+  // Resumo no padrão das infrações: uma seção por status, uma linha por veículo.
+  const resumo: string[] = [`*Resumo Débitos Pedágio - consulta ${dataConsulta}*`, "", "*Aguardando pagamento:*"];
   const detalhado: string[] = [...cabecalho];
 
   for (const p of parceiros) {
-    resumo.push("", `*${p.nome}*`);
     detalhado.push("", `*${p.nome}*`);
 
     for (const [placa, lst] of p.placas) {
       const t = somar(lst);
-      resumo.push(`${placa}: ${passagens(t.qtd)} | ${reais(t.valor)}`);
+      resumo.push(`⚠️ ${p.nome} - ${placa} - ${passagens(t.qtd)} - ${reais(t.valor)}`);
+    }
 
-      const antigas = [...new Set(lst.map((i) => compactPlaca(i.placa ?? "")))].filter((x) => x !== placa);
-      const nota = antigas.length ? ` (antiga ${antigas.join(", ")})` : "";
-      detalhado.push(`*${placa}*${nota}`);
-      for (const i of lst) {
-        detalhado.push(`${dataCurta(i.passagemEm)} - ${i.pracaNome ?? ""} - ${reais(i.valor ?? 0)}`);
+    // Detalhado: por placa ("PLACA - Marca Modelo"), passagens em ordem de data, e um subtotal por parceiro.
+    for (const [placa, lst] of p.placas) {
+      detalhado.push(`${placa} - ${modeloCurto(info.get(placa)?.marcaModelo ?? "")}`);
+      for (const i of [...lst].sort((a, b) => (a.passagemEm ?? "").localeCompare(b.passagemEm ?? ""))) {
+        detalhado.push(`Data: ${dataCurta(i.passagemEm)}`);
+        detalhado.push(`Local: ${i.pracaNome ?? ""}`);
+        detalhado.push(`Valor: ${reais(i.valor ?? 0)}`);
+        detalhado.push(`Status pedágio: ${statusPedagio(i)}`);
       }
-      detalhado.push(`Subtotal: ${passagens(t.qtd)} | ${reais(t.valor)}`);
     }
-
-    if (p.placas.length > 1) {
-      const sub = somar(p.placas.flatMap(([, l]) => l));
-      const linha = `Subtotal ${p.nome}: ${passagens(sub.qtd)} | ${reais(sub.valor)}`;
-      resumo.push(`Subtotal: ${passagens(sub.qtd)} | ${reais(sub.valor)}`);
-      detalhado.push(linha);
-    }
+    const subDet = somar(p.placas.flatMap(([, l]) => l));
+    detalhado.push(`Subtotal: ${passagens(subDet.qtd)} | ${reais(subDet.valor)}`);
   }
 
   return { resumo: resumo.join("\n") + "\n", detalhado: detalhado.join("\n") + "\n" };
@@ -236,7 +335,8 @@ function montarMensagens(
 async function main(): Promise<void> {
   carregarEnvDoUsuario(ENV_API);
 
-  const origem = process.argv[2] ? path.resolve(process.argv[2]) : arquivoMaisRecente();
+  const posicionais = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+  const origem = posicionais[0] ? path.resolve(posicionais[0]) : arquivoMaisRecente();
   const bruto = JSON.parse(fs.readFileSync(origem, "utf8")) as { json?: { debitos?: Grupo[] } };
   const itens: Item[] = [];
   for (const g of bruto.json?.debitos ?? []) itens.push(...(g.itens ?? []));
@@ -392,14 +492,22 @@ async function main(): Promise<void> {
   }
 
   // --- Mensagens de WhatsApp (resumo e detalhado), salvas em .cache ---
+  // (Com --dry-run, a planilha não é gravada e as mensagens são só impressas.)
   const dataConsulta = new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
-  const msgs = montarMensagens(porParceiro, dataConsulta);
+  const msgs = montarMensagens(porParceiro, info, dataConsulta);
   fs.mkdirSync(CACHE_DIR, { recursive: true });
   const arqResumo = path.join(CACHE_DIR, "mensagem-resumo.txt");
   const arqDetalhado = path.join(CACHE_DIR, "mensagem-detalhada.txt");
   fs.writeFileSync(arqResumo, msgs.resumo, "utf8");
   fs.writeFileSync(arqDetalhado, msgs.detalhado, "utf8");
   console.log(`Mensagens salvas: ${arqResumo} | ${arqDetalhado}`);
+
+  if (process.argv.includes("--dry-run")) {
+    console.log("\n--- RESUMO ---\n" + msgs.resumo);
+    console.log("--- DETALHADO ---\n" + msgs.detalhado);
+    console.log("Dry-run: planilha não gravada.");
+    return;
+  }
 
   // --- Salvar na pasta de destino (fallback se o arquivo estiver aberto no Excel) ---
   if (!fs.existsSync(PASTA_PLANILHA)) {

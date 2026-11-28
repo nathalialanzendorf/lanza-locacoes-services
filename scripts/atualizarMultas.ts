@@ -1,8 +1,12 @@
 /**
  * Atualiza a planilha de multas da frota com o que está no DETRAN SC.
  *
- * Abre o Chrome sozinho (o solver faz isso), faz o login gov.br com o certificado A1,
- * consulta cada placa da frota, grava as multas na planilha e baixa os PDFs de AIT.
+ * Abre o Chrome sozinho (o solver faz isso), faz o login gov.br com o certificado A1
+ * e consulta cada placa da frota.
+ *
+ *   --dry-run   consulta o DETRAN, mostra as mensagens de resumo e de detalhes,
+ *               e não grava planilha, API, PDFs nem JSON.
+ *   sem flag    grava na API, atualiza a planilha, baixa os PDFs e mostra as mesmas mensagens.
  *
  * Regras:
  *  - Só veículos com contrato em `Contratos - frota.xlsx` (fora da frota é ignorado).
@@ -15,7 +19,7 @@
  *   npx tsx scripts/atualizarMultas.ts [--placa PLACA] [--dry-run]
  *
  *   --placa PLACA        processa só essa placa
- *   --dry-run            consulta e relata, sem gravar planilha nem JSON
+ *   --dry-run            consulta e mostra as mensagens, sem gravar planilha nem API
  */
 import { spawn } from "node:child_process";
 import path from "node:path";

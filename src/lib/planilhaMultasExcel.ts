@@ -7,7 +7,6 @@ import { indexarRawInfracoesDetranSc } from "./detranSc/indexRawInfracoes.js";
 import { extrairMultasDetranSc } from "./detranSc/mapInfracoes.js";
 import type { DetranScMultaNormalizada } from "./detranSc/types.js";
 import { compactPlaca } from "./placa.js";
-import { REPO_ROOT } from "./repoRoot.js";
 
 const PASTA_DRIVE = path.join("G:\\My Drive", "Lanza Locações");
 const ARQUIVO_RESUMO = "Multas por placa - resumo.xlsx";
@@ -32,6 +31,11 @@ export function caminhoPlanilhaMultas(): string {
   const env = process.env.MULTAS_PLANILHA_XLSX?.trim();
   if (env) return env;
   return path.join(PASTA_DRIVE, ARQUIVO_RESUMO);
+}
+
+/** Planilha de contratos da frota (fallback de frota quando a API Lanza está fora). */
+export function caminhoContratosFrota(): string {
+  return process.env.CONTRATOS_FROTA_XLSX?.trim() || path.join(PASTA_DRIVE, "Contratos - frota.xlsx");
 }
 
 function norm(s: string): string {
@@ -146,19 +150,8 @@ export function acharColunas(ws: ExcelJS.Worksheet): Cols | null {
   return null;
 }
 
-function modeloDaPlaca(placa: string): string {
-  try {
-    const p = path.join(REPO_ROOT, "database", "veiculos.json");
-    const j = JSON.parse(fs.readFileSync(p, "utf8")) as {
-      veiculos?: { placa?: string; marcaModelo?: string; modelo?: string }[];
-    };
-    const key = compactPlaca(placa);
-    const v = (j.veiculos ?? []).find((x) => x.placa && compactPlaca(x.placa) === key);
-    return String(v?.marcaModelo || v?.modelo || "").trim();
-  } catch {
-    return "";
-  }
-}
+/** Parceiro e marca/modelo de uma placa, vindos da API Lanza (ver scripts/lib/frotaLanza.ts). */
+export type CadastroPlaca = { parceiro: string; modelo: string };
 
 function bannerTemPlaca(ws: ExcelJS.Worksheet, placa: string): boolean {
   const key = compactPlaca(placa);
@@ -180,7 +173,7 @@ let cacheInicios: Map<string, Date> | null = null;
 export async function carregarInicios(): Promise<Map<string, Date>> {
   if (cacheInicios) return cacheInicios;
   const mapa = new Map<string, Date>();
-  const arq = process.env.CONTRATOS_FROTA_XLSX?.trim() || path.join(PASTA_DRIVE, "Contratos - frota.xlsx");
+  const arq = caminhoContratosFrota();
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.readFile(arq);
   const ws = wb.getWorksheet("Contratos") ?? wb.worksheets[0];
@@ -228,10 +221,16 @@ export class PlanilhaMultasExcel {
   private wb = new ExcelJS.Workbook();
   private carregada = false;
   private alterou = false;
+  private cadastro = new Map<string, CadastroPlaca>();
   readonly caminho: string;
 
   constructor(caminho = caminhoPlanilhaMultas()) {
     this.caminho = caminho;
+  }
+
+  /** Cadastro (parceiro e marca/modelo) por placa, da API Lanza. Usado nas linhas novas. */
+  definirCadastro(cadastro: Map<string, CadastroPlaca>): void {
+    this.cadastro = cadastro;
   }
 
   private async carregar(): Promise<void> {
@@ -396,19 +395,11 @@ export class PlanilhaMultasExcel {
     if (cols.vencimento && prazo) setData(row.getCell(cols.vencimento), prazo, !nova);
     if (nova) {
       escrever(cols.placa, compactPlaca(placa), true);
-      const modelo = modeloDaPlaca(placa);
-      if (modelo) escrever(cols.modelo, modelo, true);
-      const parceiro = this.nomeParceiro(placa);
-      if (parceiro) escrever(cols.parceiro, parceiro, true);
+      const cadastroPlaca = this.cadastro.get(compactPlaca(placa));
+      if (cadastroPlaca?.modelo) escrever(cols.modelo, cadastroPlaca.modelo, true);
+      if (cadastroPlaca?.parceiro) escrever(cols.parceiro, cadastroPlaca.parceiro, true);
     }
     return mudou || nova;
-  }
-
-  private nomeParceiro(placa: string): string {
-    const ws = this.wb.worksheets.find(
-      (s) => norm(s.name) !== "resumo" && bannerTemPlaca(s, placa),
-    );
-    return ws?.name ?? "";
   }
 
   async salvar(): Promise<string | null> {

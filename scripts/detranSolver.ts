@@ -12,7 +12,8 @@
  *      UMA vez a tela de consulta de veículo — assim o portal renderiza o widget
  *      Turnstile e capturamos o sitekey. A partir daí é automático.
  *   2. Capturamos da rede o JWT (Authorization), X-Empresa e X-App-Version.
- *   3. Para cada veículo ATIVO/SC da frota: minamos um token Turnstile fresco no
+ *   3. Para cada veículo ATIVO/SC da frota (API Lanza; planilha de contratos só se a API falhar,
+ *      sem RENAVAM, então sem consulta): minamos um token Turnstile fresco no
  *      próprio browser e chamamos requisitar-consulta?...&c=<token> +
  *      resposta-consulta, gravando o payload.
  *   4. Fecha o Chrome assim que o login (JWT) é capturado e grava DETRAN_SC_* no env.
@@ -22,7 +23,8 @@
  * Uso:
  *   npx tsx scripts/detranSolver.ts [--placa PLACA] [--dry-run] [--so-token]
  *     --placa PLACA   processa só essa placa
- *     --dry-run       não grava nos *-despesas.json (só relata)
+ *     --dry-run       consulta o DETRAN, mostra as mensagens e não grava
+ *                     planilha, API, PDFs nem JSON
  *     --so-token      só mina e imprime metadados de um token (para usar com
  *                     `sync-infracoes --captcha <c> --placa PLACA`)
  *
@@ -39,7 +41,6 @@ import path from "node:path";
 import WebSocket from "ws";
 
 import { DETRAN_SC_API_BASE } from "../src/lib/detranSc/auth.js";
-import { loadVeiculosParaSync } from "../src/lib/detranSc/syncVeiculo.js";
 import {
   espelharPdfMultasPorPlaca,
   nomeArquivoPdfInfracao,
@@ -47,6 +48,8 @@ import {
 import { PlanilhaMultasExcel } from "../src/lib/planilhaMultasExcel.js";
 import { compactPlaca } from "../src/lib/placa.js";
 import { DETRAN_BROWSER_HOOK } from "./detranBrowserHook.js";
+import { cadastroDaFrota, carregarFrotaLanza } from "./lib/frotaLanza.js";
+import { montarMensagensInfracoes, type ConsultaInfracao } from "./lib/mensagemInfracoesDetran.js";
 
 const PORT = 9222;
 const PORTAL = "https://servicos.detran.sc.gov.br/";
@@ -488,6 +491,33 @@ async function baixarPdfsNoChrome(
   return { salvos, falhas, avisos };
 }
 
+/**
+ * Veículos a consultar no DETRAN (frota da API Lanza) e o cadastro para planilha e mensagens.
+ * Sem API, a planilha de contratos entra como fallback, sem RENAVAM: nada é consultado,
+ * e o erro sai antes de abrir o Chrome.
+ */
+async function carregarFrotaParaConsulta(placaFiltro?: string) {
+  const frota = await carregarFrotaLanza({ placa: placaFiltro });
+  if (frota.origem === "contratos") {
+    console.log(
+      `AVISO: API Lanza indisponível (${frota.motivoFallback}). Frota lida da planilha de contratos, sem RENAVAM.\n`,
+    );
+  }
+  const veiculos = frota.veiculos
+    .filter((v) => v.renavam)
+    .map((v) => ({ placa: v.placa, renavam: v.renavam! }));
+  if (veiculos.length === 0) {
+    throw new Error(
+      `Nenhum veículo com RENAVAM para consultar (${frota.veiculos.length} na frota, origem: ${frota.origem}). Verifique a API Lanza.`,
+    );
+  }
+  return {
+    origem: frota.origem,
+    veiculos,
+    cadastro: cadastroDaFrota(frota),
+  };
+}
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const dryRun = args.includes("--dry-run");
@@ -522,6 +552,10 @@ async function main(): Promise<void> {
       return;
     }
   }
+
+  // Frota antes do Chrome: se não houver veículo consultável, o erro sai sem abrir o navegador.
+  // O --so-token só mina captcha e não precisa da frota.
+  const frotaConsulta = soToken ? null : await carregarFrotaParaConsulta(placaFiltro);
 
   // 1) Chrome + CDP. Fecha no finally: sucesso, erro ou dry-run.
   let fecharChrome: (() => Promise<void>) | null = null;
@@ -849,15 +883,19 @@ async function main(): Promise<void> {
   console.log("Consultando frota (captcha Turnstile fresco por placa)…\n");
 
   // 3) Loop da frota — browser aberto; um token Turnstile por consulta.
-  const veiculos = loadVeiculosParaSync(placaFiltro);
+  const { origem, veiculos, cadastro } = frotaConsulta!;
   console.log(
-    `Frota SC ativa: ${veiculos.length} veículo(s)${placaFiltro ? ` (filtro ${placaFiltro})` : ""}${dryRun ? " | DRY-RUN" : ""}\n`,
+    `Frota SC ativa (${origem === "api" ? "API Lanza" : "planilha de contratos"}): ${veiculos.length} veículo(s)${placaFiltro ? ` (filtro ${placaFiltro})` : ""}${dryRun ? " | DRY-RUN" : ""}\n`,
   );
 
   let ok = 0;
   let falhas = 0;
+  const consultas: ConsultaInfracao[] = [];
   const planilha = dryRun || soPdfs ? null : new PlanilhaMultasExcel();
-  if (planilha) console.log(`Excel (cópia extra): ${planilha.caminho}\n`);
+  if (planilha) {
+    planilha.definirCadastro(cadastro);
+    console.log(`Excel (cópia extra): ${planilha.caminho}\n`);
+  }
   for (let i = 0; i < veiculos.length; i++) {
     const v = veiculos[i]!;
     // O portal DETRAN aceita o RENAVAM sem zeros à esquerda (ex.: 480715769, não 00480715769).
@@ -895,6 +933,7 @@ async function main(): Promise<void> {
         throw new Error(browserRes?.message ?? "consulta no browser falhou");
       }
       const payload = browserRes.payload;
+      consultas.push({ placa: v.placa, payload });
 
       if (DEBUG) console.error(`[debug] ${v.placa} →`, JSON.stringify(payload).slice(0, 300));
 
@@ -955,7 +994,16 @@ async function main(): Promise<void> {
     else console.log("Excel: nenhuma linha nova ou alterada.");
   }
 
-  console.log(`\nConcluído: ${ok} OK, ${falhas} falha(s). Payloads em ${OUT_DIR}`);
+  if (!soPdfs && !soToken && consultas.length) {
+    const { resumo, detalhes } = montarMensagensInfracoes(consultas, new Date(), cadastro);
+    console.log("\n----- mensagem resumo -----\n");
+    console.log(resumo);
+    console.log("\n----- mensagem detalhes -----\n");
+    console.log(detalhes);
+    console.log("");
+  }
+
+  console.log(`\nConcluído: ${ok} OK, ${falhas} falha(s).${dryRun ? " DRY-RUN: planilha e API não gravadas." : ` Payloads em ${OUT_DIR}`}`);
   } finally {
     process.off("SIGINT", aoInterromper);
     process.off("SIGTERM", aoInterromper);

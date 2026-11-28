@@ -3,7 +3,7 @@
 Um bloco por parceiro, com cada placa e suas passagens. Asteriscos ficam no texto (negrito do WhatsApp).
 
 ```
-*Débitos Pedágio - consulta 28/11/2026*
+*Detalhes Débitos Pedágio - consulta 28/11/2026*
 Total: *134 pedágios* | *R$ 448,30*
 
 *Ana Claudia Lanzendorf*

@@ -4,9 +4,16 @@
  * da aba: não gera token, não resolve reCAPTCHA e não repete a requisição.
  *
  * Uso, a partir de lanza-locacoes-services:
- *   npx tsx scripts/lerDebitosPedagioCdp.ts
+ *   npx tsx scripts/lerDebitosPedagioCdp.ts [--dry-run] [--recarregar]
  * Quando aparecer "aguardando", clique em consultar na página do portal.
  * A resposta vai para .cache/pedagio-digital/debitos-<data>.json (sem tokens).
+ *
+ * Modos:
+ *   --dry-run  consulta o Pedágio Digital em simulação, gera e mostra as duas
+ *              mensagens (resumo e detalhes) e NÃO grava na planilha nem na API
+ *              Lanza Locações.
+ *   (normal)   grava na API Lanza Locações, atualiza a planilha no Drive e gera
+ *              as mensagens.
  */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -15,10 +22,9 @@ import path from "node:path";
 import WebSocket from "ws";
 
 import { REPO_ROOT } from "../src/lib/repoRoot.js";
-import { apiRequest } from "./lib/apiLanza.js";
 import { ENV_API, carregarEnvDoUsuario } from "./lib/carregarEnvUsuario.js";
 
-/** --dry-run: envia o JSON à API em modo simulação e não grava a planilha. */
+/** --dry-run: simula e gera/mostra as mensagens; não grava na API nem na planilha. */
 const DRY_RUN = process.argv.includes("--dry-run");
 /** --recarregar: recarrega a aba do portal; a própria página dispara a consulta de débitos. */
 const RECARREGAR = process.argv.includes("--recarregar");
@@ -222,25 +228,13 @@ async function main(): Promise<void> {
   console.log(`\nDEBITOS_OK arquivo=${resultado.arquivo}\n`);
   resumir(resultado.json);
 
-  if (DRY_RUN) {
-    // Simulação na API: o servidor calcula o que gravaria, sem gravar nada.
-    const resp = await apiRequest<Record<string, unknown>>("POST", "/api/sync/pedagios", {
-      payload: resultado.json,
-      dryRun: true,
-    });
-    console.log(
-      `API (${String(resp.modo ?? "pedagios")}) DRY-RUN: novos ${resp.novos ?? 0} | atualizados ${resp.atualizados ?? 0} | sem alteração ${resp.semAlteracao ?? 0} | ignorados ${resp.ignorados ?? 0} | nada gravado`,
-    );
-    for (const a of (resp.avisos as string[] | undefined) ?? []) console.log(`  aviso: ${a}`);
-    return;
-  }
-
-  // Atualiza a planilha no Drive com esta consulta.
-  const r = spawnSync("npx", ["tsx", "scripts/planilhaDebitosPedagio.ts", resultado.arquivo], {
+  // Dry-run: API simula e planilha não é gravada; só as mensagens são geradas.
+  // Modo normal: grava na API, atualiza a planilha e gera as mensagens.
+  const r = spawnSync("npx", ["tsx", "scripts/gravarDebitosPedagio.ts", resultado.arquivo, ...(DRY_RUN ? ["--dry-run"] : [])], {
     stdio: "inherit",
     shell: true,
   });
-  if (r.status !== 0) throw new Error("Consulta capturada, mas a planilha não foi gravada.");
+  if (r.status !== 0) throw new Error("Consulta capturada, mas a gravação na API ou a planilha falhou.");
 }
 
 main()

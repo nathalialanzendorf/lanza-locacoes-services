@@ -3,7 +3,7 @@
 Uma mensagem para a frota toda, com uma seção por situação. Asteriscos ficam no texto (negrito do WhatsApp). Gerada pelo `scripts/atualizarPrincipalCondutor.ts` com a flag `--resumo` (ou ao final de cada execução).
 
 ```
-*Principal condutor - consulta (dd/mm)*
+*Resumo Indicação Principal condutor - consulta dd/mm/aaaa*
 Legenda: ✅ aceito | ⚠️ pendente | 🚫 não aceito | ⛔ não indicado
 Lidas no SENATRAN: X placas (contas ...)
 Lidas no app CNH Digital (Ana): X placas
