@@ -12,7 +12,14 @@ import path from "node:path";
 import { compactPlaca } from "../../src/lib/placa.js";
 import { apiRequest } from "./apiLanza.js";
 
-export type VeiculoFrota = { placa: string; marca: string; parceiro: string };
+export type VeiculoFrota = {
+  placa: string;
+  marca: string;
+  parceiro: string;
+  /** Status na API. Veículo inativo ou de venda ainda pode ter multa a indicar. */
+  ativo: boolean;
+  tipoFrota: string;
+};
 
 export type FrotaCarregada = {
   fonte: "api" | "contrato";
@@ -41,10 +48,13 @@ function texto(v: unknown): string {
   return String(v).trim();
 }
 
-/** Veículos ativos de locação, com parceiro (vínculo) e marca/modelo, lidos da API. */
+/**
+ * Todos os veículos da API (ativos, inativos, locação, venda), com parceiro (vínculo) e marca/modelo.
+ * Não filtra por ativo: multa de veículo devolvido ou inativo ainda precisa de indicação.
+ */
 async function lerFrotaDaApi(): Promise<Map<string, VeiculoFrota>> {
   const [veic, vinc, parc] = await Promise.all([
-    apiRequest<unknown>("GET", "/api/veiculos?ativo=true&tipoFrota=locacao"),
+    apiRequest<unknown>("GET", "/api/veiculos"),
     apiRequest<unknown>("GET", "/api/parceiros/vinculos"),
     apiRequest<unknown>("GET", "/api/parceiros"),
   ]);
@@ -60,6 +70,8 @@ async function lerFrotaDaApi(): Promise<Map<string, VeiculoFrota>> {
       placa: chave,
       marca: texto(v.marcaModelo),
       parceiro: parceiroDoVeiculo.get(texto(v.id)) || "",
+      ativo: v.ativo !== false,
+      tipoFrota: texto(v.tipoFrota),
     });
   }
   return mapa;
@@ -103,6 +115,9 @@ async function lerFrotaDoContrato(): Promise<Map<string, VeiculoFrota>> {
       placa,
       marca: cModelo ? texto(row.getCell(cModelo).value) : "",
       parceiro,
+      // O contrato não traz status: no fallback, todo veículo listado conta como ativo.
+      ativo: true,
+      tipoFrota: "",
     });
   }
   return mapa;

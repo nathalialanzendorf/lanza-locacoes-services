@@ -925,7 +925,6 @@ function selfTest(): void {
 
 // Resumo para WhatsApp (flag --resumo). Conteúdo curado à mão: edite aqui e rode de novo.
 // Parceiro = aba da planilha, ou o que foi corrigido na conversa.
-const RESUMO_LEGENDA = "Legenda: ✅ aceito | ⚠️ pendente | 🚫 não aceito | ⛔ não indicado";
 const RESUMO_ATIVOS: [string, string, string, string, string, string][] = [
   // [parceiro, placa, marca/modelo, condutor, situacao, nota]
   ["Felipe", "FHG0B73", "Ford/Fiesta", "Juliano Foizer Silveira", "aceito 24/11", ""],
@@ -967,7 +966,15 @@ function dataHoje(): string {
 type Veiculo = { placa: string; renavam: string; marca: string; parceiro: string };
 type FrotaFonte = { origem: "API Lanza" | "planilha"; veiculos: Map<string, Veiculo>; aviso?: string };
 
-type VeiculoApi = { id?: string; placa?: string; renavam?: string | number | null; marcaModelo?: string | null };
+type VeiculoApi = {
+  id?: string;
+  placa?: string;
+  ativo?: boolean;
+  tipoFrota?: string;
+  particular?: boolean;
+  renavam?: string | number | null;
+  marcaModelo?: string | null;
+};
 
 async function listaApi<T>(caminho: string): Promise<T[]> {
   const r = await apiRequest<unknown>("GET", caminho);
@@ -986,6 +993,8 @@ async function frotaDaApi(): Promise<Map<string, Veiculo>> {
   }
   const out = new Map<string, Veiculo>();
   for (const v of veiculos) {
+    // Só locação ativa: sai inativo, venda e particular, mesmo se a API devolver.
+    if (v.ativo !== true || v.tipoFrota !== "locacao" || v.particular === true) continue;
     const placa = compactPlaca(v.placa ?? "");
     if (!placa) continue;
     const renavam = String(v.renavam ?? "").replace(/\D/g, "");
@@ -1034,14 +1043,9 @@ function montarResumoWhatsApp(frota?: FrotaFonte, porPlaca?: Map<string, Consult
     const v = frota?.veiculos.get(placa);
     return { parceiro: v?.parceiro ?? parceiro, modelo: v ? formatarMarca(v.marca) : modelo };
   };
-  const lidas = frota && porPlaca ? [...frota.veiculos.keys()].filter((p) => porPlaca.has(p)).length : null;
   const linhas: string[] = [
     `*Resumo Indicação Principal condutor - consulta ${dataHoje()}*`,
-    RESUMO_LEGENDA,
-    lidas === null || !frota
-      ? "Lidas no SENATRAN: 6 placas (Lanza, Felipe e Regiane)"
-      : `Lidas no SENATRAN: ${lidas} de ${frota.veiculos.size} placas (frota: ${frota.origem})`,
-    "Lidas no app CNH Digital (Ana): 2 placas",
+    "",
     "*Condutor ativo:*",
   ];
   for (const [parceiro0, placa, modelo0, condutor, situacao, nota] of RESUMO_ATIVOS) {
@@ -1049,13 +1053,13 @@ function montarResumoWhatsApp(frota?: FrotaFonte, porPlaca?: Map<string, Consult
     const { parceiro, modelo } = info(placa, parceiro0, modelo0);
     linhas.push(`✅ ${parceiro} - ${placa} - ${modelo}: ${condutor} (${situacao})${nota ? ` - ${nota}` : ""}`);
   }
-  linhas.push("*Pendente:*");
+  linhas.push("", "*Pendente:*");
   for (const [parceiro0, placa, modelo0, detalhe] of RESUMO_PENDENTES) {
     if (!naFrota(placa)) continue;
     const { parceiro, modelo } = info(placa, parceiro0, modelo0);
     linhas.push(`⚠️ ${parceiro} - ${placa} - ${modelo}: ${detalhe}`);
   }
-  linhas.push("*Sem indicacao (sem consulta no SENATRAN):*");
+  linhas.push("", "*Sem indicacao (sem consulta no SENATRAN):*");
   for (const [parceiro0, placa, modelo0] of RESUMO_SEM_INDICACAO) {
     if (!naFrota(placa)) continue;
     const { parceiro, modelo } = info(placa, parceiro0, modelo0);

@@ -160,29 +160,9 @@ function avisosParaMensagem(rotulo: string, avisos: AvisoWeb[]): AvisoMensagem[]
   }));
 }
 
-/**
- * Gera e mostra as duas mensagens. No modo normal também salva em .txt;
- * no dry-run só mostra (nada é gravado).
- */
 async function emitirMensagens(avisos: AvisoMensagem[], dryRun: boolean): Promise<void> {
-  const { gerarMensagensEstacionamento, salvarMensagensEstacionamento } = await import(
-    "./lib/planilhaEstacionamento.js"
-  );
-  const { resumo, detalhes } = await gerarMensagensEstacionamento(avisos);
-  console.log("\n===== MENSAGEM 1: RESUMO =====");
-  console.log(resumo);
-  console.log("\n===== MENSAGEM 2: DETALHES =====");
-  console.log(detalhes);
-  if (dryRun) {
-    console.log("\nDry-run: mensagens só mostradas, nada gravado.");
-    return;
-  }
-  try {
-    const caminhos = salvarMensagensEstacionamento(resumo, detalhes);
-    console.log(`\nMensagens salvas em:\n  ${caminhos.resumo}\n  ${caminhos.detalhes}`);
-  } catch (e) {
-    console.log(`\nNão consegui salvar as mensagens: ${e instanceof Error ? e.message : String(e)}`);
-  }
+  const { emitirMensagensEstacionamento } = await import("./lib/planilhaEstacionamento.js");
+  await emitirMensagensEstacionamento(avisos, dryRun);
 }
 
 async function main(): Promise<void> {

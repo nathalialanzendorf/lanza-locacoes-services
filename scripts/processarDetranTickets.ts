@@ -1,7 +1,8 @@
 /**
  * Processa tickets DETRAN capturados no navegador (detran_tickets.json):
  *   - busca a resposta de cada ticket no servidor (resposta-consulta, sem captcha);
- *   - identifica a placa pelo próprio payload e mapeia para a frota local;
+ *   - identifica a placa pelo próprio payload e mapeia para a frota da API Lanza
+ *     (fallback: Contratos - frota.xlsx);
  *   - grava INFRAÇÕES (cliente-despesas) e IPVA/LICENCIAMENTO (parceiro-despesas).
  *
  * Uso: npx tsx scripts/processarDetranTickets.ts [caminho/detran_tickets.json] [--dry-run]
@@ -15,6 +16,8 @@ import { consultarVeiculoDetranScPorTicket } from "../src/lib/detranSc/consulta.
 import { processarDespesasDetranSc } from "../src/lib/detranSc/syncDespesasVeiculo.js";
 import { processarRespostaDetranSc } from "../src/lib/detranSc/syncVeiculo.js";
 import { compactPlaca } from "../src/lib/placa.js";
+import { ENV_API, carregarEnvDoUsuario } from "./lib/carregarEnvUsuario.js";
+import { carregarFrotaLanza } from "./lib/frotaLanza.js";
 
 const args = process.argv.slice(2);
 const dryRun = args.includes("--dry-run");
@@ -51,32 +54,43 @@ function placaDoPayload(raw: unknown): string | undefined {
   return found[0];
 }
 
-function carregarMapaFrota(): Map<string, string> {
-  const raw = JSON.parse(fs.readFileSync(path.resolve("database/veiculos.json"), "utf8"));
-  const arr: any[] = Array.isArray(raw) ? raw : raw.veiculos ?? Object.values(raw);
-  const map = new Map<string, string>();
-  for (const v of arr) {
-    if (v && typeof v.placa === "string") {
-      map.set(compactPlaca(v.placa), v.placa);
-      // Alias explícito da placa antiga (ex.: DETRAN devolve a placa pré-Mercosul).
-      if (typeof v.placaAntiga === "string" && v.placaAntiga.trim()) {
-        map.set(compactPlaca(v.placaAntiga), v.placa);
-      }
-    }
+/** Placa antiga (pré-Mercosul) → placa atual, para quando o DETRAN devolve a antiga. */
+const PLACA_ANTIGA: Record<string, string> = { QJB0883: "QJB0I83", QHD7098: "QHD7A98" };
+
+/**
+ * Placa da frota ativa por placa compacta (inclui as antigas). Veículo inativo fica fora.
+ * Fonte: API Lanza; fallback: contratos.
+ */
+let frotaPlacas: Map<string, string> | null = null;
+const renavamPorPlaca = new Map<string, string>();
+
+async function carregarMapaFrota(): Promise<Map<string, string>> {
+  if (frotaPlacas) return frotaPlacas;
+  carregarEnvDoUsuario(ENV_API);
+  const frota = await carregarFrotaLanza();
+  if (frota.origem === "contratos") {
+    console.log(`Aviso: API Lanza indisponível (${frota.motivoFallback}). Usando Contratos - frota.xlsx.`);
   }
+  const map = new Map<string, string>();
+  for (const v of frota.veiculos) {
+    const chave = compactPlaca(v.placa);
+    map.set(chave, v.placa);
+    if (v.renavam) renavamPorPlaca.set(chave, v.renavam);
+  }
+  for (const [antiga, atual] of Object.entries(PLACA_ANTIGA)) {
+    const placa = map.get(atual);
+    if (placa) map.set(antiga, placa);
+  }
+  frotaPlacas = map;
   return map;
 }
 
 function renavamDaPlaca(placa: string): string {
-  const raw = JSON.parse(fs.readFileSync(path.resolve("database/veiculos.json"), "utf8"));
-  const arr: any[] = Array.isArray(raw) ? raw : raw.veiculos ?? Object.values(raw);
-  const key = compactPlaca(placa);
-  const v = arr.find((x) => x?.placa && compactPlaca(x.placa) === key);
-  return v?.renavam ? String(v.renavam) : "";
+  return renavamPorPlaca.get(compactPlaca(placa)) ?? "";
 }
 
-function processarDespesasSalvas(): void {
-  const frota = carregarMapaFrota();
+async function processarDespesasSalvas(): Promise<void> {
+  const frota = await carregarMapaFrota();
   if (!fs.existsSync(OUT_DIR)) {
     console.log("Sem payloads salvos em", OUT_DIR);
     return;
@@ -106,7 +120,7 @@ function extrairPayloads(raw: unknown): unknown[] {
 async function processarDataFile(file: string): Promise<void> {
   const raw = JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
   const payloads = extrairPayloads(raw);
-  const frota = carregarMapaFrota();
+  const frota = await carregarMapaFrota();
   fs.mkdirSync(OUT_DIR, { recursive: true });
   console.log(`Arquivo (payloads): ${file} | itens: ${payloads.length}${dryRun ? " | DRY-RUN" : ""}\n`);
 
@@ -137,7 +151,7 @@ async function processarDataFile(file: string): Promise<void> {
 
 async function main(): Promise<void> {
   if (args.includes("--saved-despesas")) {
-    processarDespesasSalvas();
+    await processarDespesasSalvas();
     return;
   }
 
@@ -148,7 +162,7 @@ async function main(): Promise<void> {
   }
 
   const tickets = lerTickets();
-  const frota = carregarMapaFrota();
+  const frota = await carregarMapaFrota();
   fs.mkdirSync(OUT_DIR, { recursive: true });
 
   const vistos = new Set<string>();

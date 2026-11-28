@@ -89,6 +89,20 @@ export async function apiRequest<T = unknown>(
   }
 }
 
+/** Placas (compactas, sem hífen) dos veículos ativos na API. Inativos ficam de fora. */
+export async function carregarPlacasAtivasApi(): Promise<Set<string>> {
+  const r = await apiRequest<unknown>("GET", "/api/veiculos?ativo=true");
+  const itens = (
+    Array.isArray(r) ? r : ((r as { items?: unknown[] } | null)?.items ?? [])
+  ) as { placa?: string; ativo?: boolean }[];
+  return new Set(
+    itens
+      .filter((v) => v.ativo !== false)
+      .map((v) => compactPlaca(v.placa ?? ""))
+      .filter((p) => p.length > 0),
+  );
+}
+
 /** Placas da frota de locação ativa, lidas da API (não do banco local). */
 export async function carregarFrotaApi(placaFiltro?: string): Promise<string[]> {
   const qs = new URLSearchParams({ ativo: "true", tipoFrota: "locacao" });

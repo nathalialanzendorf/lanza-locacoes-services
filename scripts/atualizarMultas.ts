@@ -9,8 +9,10 @@
  *   sem flag    grava na API, atualiza a planilha, baixa os PDFs e mostra as mesmas mensagens.
  *
  * Regras:
- *  - Só veículos com contrato em `Contratos - frota.xlsx` (fora da frota é ignorado).
- *  - Só multas do período do contrato: do início do primeiro contrato até hoje.
+ *  - Só veículos ativos da frota na API Lanza (fallback: `Contratos - frota.xlsx`).
+ *    Veículo inativo ou fora da frota é ignorado.
+ *  - Só multas do período do contrato: do início do primeiro contrato até hoje
+ *    (data de início lida de `Contratos - frota.xlsx`).
  *  - Não duplica: multa já existente na planilha é atualizada, não repetida.
  *
  * Planilha de destino fixa: G:\My Drive\Lanza Locações\Multas por placa - resumo.xlsx

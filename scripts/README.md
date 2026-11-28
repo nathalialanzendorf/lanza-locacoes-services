@@ -31,7 +31,7 @@ npx tsx scripts/detranSolver.ts
 
 Flags: `--placa AVU6740` `--dry-run`. No solver: `--so-token` `--setup-cert` `--auto-login`.
 
-Frota, veículos (marca/modelo, RENAVAM) e parceiros vêm sempre da API Lanza (`/api/veiculos`, `/api/parceiros`, `/api/parceiros/vinculos`). Se a API falhar, a frota vem da planilha `Contratos - frota.xlsx` (só placa, modelo, parceiro e situação "ativo"). Ela não tem RENAVAM, então nesse caso nada é consultado no DETRAN e o script para antes de abrir o Chrome.
+Frota, veículos (marca/modelo, RENAVAM) e parceiros vêm sempre da API Lanza (`/api/veiculos`, `/api/parceiros`, `/api/parceiros/vinculos`). Se a API falhar, a frota vem da planilha `Contratos - frota.xlsx` (placa, modelo, parceiro, situação "ativo" e RENAVAM na coluna 14). Sem RENAVAM em nenhum veículo, o script para antes de abrir o Chrome.
 
 ## Pedágio Digital (porta 9225)
 

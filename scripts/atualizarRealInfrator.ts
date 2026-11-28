@@ -18,7 +18,7 @@
  *   Sem --app, usa web; se o login web falhar, a conta é lida pelo celular.
  *   --dry-run: consulta e gera as duas mensagens; não grava planilha nem API.
  *   Frota, veículos e parceiros: API Lanza (fallback: Contratos - frota.xlsx).
- *   Placas da planilha fora da frota da API são ignoradas.
+ *   Só entram veículos ativos de locação da API. Fora da API, inativos, venda e particular são ignorados.
  *   npx tsx scripts/atualizarRealInfrator.ts [--placa PLACA] [--dry-run]
  *   npx tsx scripts/atualizarRealInfrator.ts --planilha "CAMINHO.xlsx"   (outro arquivo)
  *   npx tsx scripts/atualizarRealInfrator.ts --placa PLACA --so-prazo [--dry-run]   (sem login: só prazo vencido)
@@ -434,6 +434,14 @@ const PLACA_NOVA: Record<string, string> = {
 /** Veículo da frota (API, ou contrato no fallback) para a placa da planilha. */
 function frotaDaPlaca(frota: FrotaCarregada, placa: string): VeiculoFrota | undefined {
   return frota.veiculos.get(placa) ?? (PLACA_NOVA[placa] ? frota.veiculos.get(PLACA_NOVA[placa]) : undefined);
+}
+
+/**
+ * Entra na consulta: ativo e de locação. Venda e particular ficam de fora.
+ * No fallback do contrato o tipo não vem (""), então conta como locação.
+ */
+function consultavel(f: VeiculoFrota | undefined): boolean {
+  return Boolean(f && f.ativo && (f.tipoFrota === "locacao" || f.tipoFrota === ""));
 }
 
 /** Parceiro da multa: o da API (vínculo do veículo). Sem vínculo, a aba da planilha. */
@@ -1175,7 +1183,14 @@ function montarResumo(linhas: Linha[], lidos: Map<string, Infracao>, veiculos: M
     }
     const grupo = grupoDaLeitura(info);
     const nome = grupo === "semIndicacao" ? "" : nomeProprio(info.realInfrator);
-    const k = `${grupo}|${linha.sheet}|${linha.placa}|${nome}|${info.situacao ?? ""}`;
+    // Agrupa pelo texto que sai na mensagem: multas com o mesmo texto viram uma linha só.
+    const chaveTexto =
+      grupo === "semIndicacao"
+        ? `sem|${textoSemIndicacao(info.situacao)}`
+        : grupo === "aceito"
+          ? `aceito|${nome}`
+          : `${nome}|${linha.prazoIndicacao}`;
+    const k = `${grupo}|${linha.sheet}|${linha.placa}|${chaveTexto}`;
     const it = itens.get(k) ?? {
       parceiro: linha.sheet,
       placa: linha.placa,
@@ -1220,7 +1235,6 @@ function montarResumo(linhas: Linha[], lidos: Map<string, Infracao>, veiculos: M
   }
   return [
     `*Resumo Indicação Real infrator - consulta ${dataDeHoje()}*`,
-    "Legenda: ✅ aceito | ⚠️ pendente | 🚫 não aceito | ⛔ não indicado | ❔ sem consulta",
     "",
     secoes.join("\n\n"),
   ].join("\n") + "\n";
@@ -1318,12 +1332,34 @@ async function main(): Promise<void> {
     `Frota: ${frota.veiculos.size} veículo(s) pela ${frota.fonte === "api" ? "API Lanza" : "planilha de contrato (fallback)"}.`,
   );
   if (frota.aviso) console.log(`  ${frota.aviso}`);
-  const foraDaFrota = [...new Set(linhas.filter((l) => !frotaDaPlaca(frota, l.placa)).map((l) => l.placa))];
-  if (foraDaFrota.length) console.log(`Fora da frota (ignoradas): ${foraDaFrota.join(", ")}`);
-  linhas = linhas.filter((l) => frotaDaPlaca(frota, l.placa));
+  // Só veículos ativos de locação entram na consulta. Fora da API, inativos, venda e particular: ignorados.
+  const ignoradas = [...new Set(linhas.filter((l) => !consultavel(frotaDaPlaca(frota, l.placa))).map((l) => l.placa))];
+  if (ignoradas.length) {
+    console.log(`Ignoradas (fora da frota, inativas, venda ou particular): ${ignoradas.join(", ")}`);
+  }
+  linhas = linhas.filter((l) => consultavel(frotaDaPlaca(frota, l.placa)));
   const veiculos = agruparVeiculos(linhas);
   for (const [placa, v] of veiculos) v.marca = frotaDaPlaca(frota, placa)?.marca || v.marca;
   if (veiculos.size === 0) throw new Error("Nenhuma multa de veículo da frota na planilha.");
+
+  if (args.includes("--so-planilha")) {
+    // Sem SENATRAN e sem gravar: usa o que já está nas colunas K e L da planilha.
+    const lidosPlanilha = new Map<string, Infracao>();
+    for (const l of linhas) {
+      if (!l.realAntes) continue;
+      lidosPlanilha.set(l.auto, {
+        placa: l.placa,
+        realInfrator: l.realAntes,
+        situacao: l.situacaoAntes || null,
+        lidoEm: "",
+      });
+    }
+    console.log(
+      `Mensagens só com a planilha: ${lidosPlanilha.size} de ${linhas.length} multa(s) com real infrator preenchido.`,
+    );
+    gerarMensagens(linhas, lidosPlanilha, veiculos, frota);
+    return;
+  }
 
   if (args.includes("--so-prazo")) {
     // Sem login: só atualiza o que o próprio prazo da planilha já decide.

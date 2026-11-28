@@ -528,7 +528,7 @@ function qtdTexto(n: number): string {
 
 /**
  * Gera as duas mensagens (resumo e detalhes) a partir dos avisos desta consulta.
- * Parceiro e modelo vêm de "Contratos - frota.xlsx", como na planilha.
+ * Parceiro e modelo vêm da API Lanza (fallback: "Contratos - frota.xlsx"), como na planilha.
  */
 export async function gerarMensagensEstacionamento(
   avisos: AvisoMensagem[],
@@ -597,7 +597,7 @@ export async function gerarMensagensEstacionamento(
           `Data: ${dataHoraMensagem(a)}`,
           `Local: ${cidadeMensagem(a.cidade)}`,
           `Valor: ${a.valor != null && a.valor > 0 ? moeda(a.valor) : "sem valor informado"}`,
-          `Status: ${statusDe(a)}`,
+          `Status: ${ICONE_STATUS[statusDe(a)] ?? "❔"} ${statusDe(a)}`,
         );
       }
       detalhes.push("", `Total: ${qtdTexto(lista.length)} | ${moeda(totalDe(lista))}`);
@@ -605,6 +605,28 @@ export async function gerarMensagensEstacionamento(
   }
 
   return { resumo: resumo.join("\n"), detalhes: detalhes.join("\n") };
+}
+
+/**
+ * Gera e mostra as duas mensagens (resumo e detalhes). No modo normal também salva em .txt;
+ * no dry-run só mostra (nada é gravado).
+ */
+export async function emitirMensagensEstacionamento(avisos: AvisoMensagem[], dryRun: boolean): Promise<void> {
+  const { resumo, detalhes } = await gerarMensagensEstacionamento(avisos);
+  console.log("\n===== MENSAGEM 1: RESUMO =====");
+  console.log(resumo);
+  console.log("\n===== MENSAGEM 2: DETALHES =====");
+  console.log(detalhes);
+  if (dryRun) {
+    console.log("\nDry-run: mensagens só mostradas, nada gravado.");
+    return;
+  }
+  try {
+    const caminhos = salvarMensagensEstacionamento(resumo, detalhes);
+    console.log(`\nMensagens salvas em:\n  ${caminhos.resumo}\n  ${caminhos.detalhes}`);
+  } catch (e) {
+    console.log(`\nNão consegui salvar as mensagens: ${e instanceof Error ? e.message : String(e)}`);
+  }
 }
 
 /** Salva as duas mensagens ao lado do JSON de dados. Devolve os caminhos. */

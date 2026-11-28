@@ -1,7 +1,14 @@
 /**
  * Lê os avisos de estacionamento direto no app SigaPay, pelo celular (ADB via Wi-Fi).
  *
- *   npx tsx scripts/sigapayAppAvisos.ts [--out CAMINHO.json] [--payload-out CAMINHO.json]
+ *   npx tsx scripts/sigapayAppAvisos.ts [--dry-run] [--sem-planilha] [--out CAMINHO.json] [--payload-out CAMINHO.json]
+ *
+ * Modos:
+ *   - Dry-run (--dry-run): lê o app, gera e mostra as duas mensagens (resumo e detalhes) e NÃO
+ *     grava na planilha, na API Lanza nem em arquivos.
+ *   - Modo normal: grava na API Lanza, atualiza a planilha de débitos e gera as mensagens
+ *     (mostra no terminal e salva em .txt ao lado dos dados da planilha).
+ *   Parceiros e modelos vêm da API Lanza, com "Contratos - frota.xlsx" como fallback.
  *
  * Pré-requisitos:
  *   - celular com depuração sem fio conectada (`adb devices` lista o aparelho);
@@ -21,8 +28,10 @@ import os from "node:os";
 import path from "node:path";
 
 import {
+  emitirMensagensEstacionamento,
   gravarDebitosEstacionamento,
   parseDataBr,
+  type AvisoMensagem,
   type LinhaDebito,
 } from "./lib/planilhaEstacionamento.js";
 
@@ -205,6 +214,27 @@ function argValor(nome: string): string | undefined {
 }
 
 async function main(): Promise<void> {
+  // Só veículos ativos na API Lanza entram na consulta. Se a API falhar, lê todos os do app.
+  let permitidas: Set<string> | null = null;
+  try {
+    const { ENV_API, carregarEnvDoUsuario } = await import("./lib/carregarEnvUsuario.js");
+    carregarEnvDoUsuario([...ENV_API]);
+    const { carregarPlacasAtivasApi } = await import("./lib/apiLanza.js");
+    permitidas = await carregarPlacasAtivasApi();
+    console.log(`Veículos ativos na API Lanza: ${permitidas.size}. Inativos e placas fora da API não são consultados.`);
+  } catch (e) {
+    console.log(
+      `Aviso: não consegui ler os veículos ativos da API Lanza (${e instanceof Error ? e.message : String(e)}). Consultando todos os veículos do app.`,
+    );
+  }
+  const ignoradas = new Set<string>();
+  const consultavel = (placa: string): boolean => {
+    if (!permitidas) return true;
+    const ok = permitidas.has(placa.replace(/[^A-Za-z0-9]/g, "").toUpperCase());
+    if (!ok) ignoradas.add(placa);
+    return ok;
+  };
+
   let nos = dump();
 
   if (sessaoExpirada(nos)) {
@@ -262,6 +292,7 @@ async function main(): Promise<void> {
     // Só toca em card inteiramente visível (evita tocar em card cortado pela borda).
     const pendentes = cardsVisiveis(nos).filter(
       (c) =>
+        consultavel(c.placa) &&
         !feitos.has(`${c.placa}|${c.notificadoEm}`) &&
         c.no.y1 >= 600 &&
         c.no.y2 <= 2450,
@@ -320,23 +351,18 @@ async function main(): Promise<void> {
     }
   }
 
-  const pasta = os.tmpdir();
-  const saida = argValor("--out") ?? path.join(pasta, "sigapay_app_avisos.json");
-  const payloadSaida = argValor("--payload-out") ?? path.join(pasta, "sigapay_app_payload.json");
-  fs.writeFileSync(saida, JSON.stringify(avisos, null, 2), "utf8");
-  fs.writeFileSync(payloadSaida, JSON.stringify(montarPayload(avisos), null, 2), "utf8");
+  const dryRun = process.argv.includes("--dry-run");
 
+  if (ignoradas.size > 0) {
+    console.log(`\nPlacas ignoradas (inativas ou fora da API Lanza): ${[...ignoradas].join(", ")}`);
+  }
   console.log(`\nAvisos lidos: ${avisos.length} (com erro: ${avisos.filter((a) => a.erro).length})`);
   for (const a of avisos) {
     console.log(
       `  ${a.placa} | ${a.dataNotificacao} | ${a.cidade} | valor ${a.valor || "-"} | ${a.status || "-"}${a.erro ? ` | ERRO: ${a.erro}` : ""}`,
     );
   }
-  console.log(`\nJSON: ${saida}`);
-  console.log(`Payload para a API: ${payloadSaida}`);
-  console.log(`Pacote: ${PACOTE} (nada foi gravado na API).`);
 
-  if (process.argv.includes("--sem-planilha")) return;
   const linhas: LinhaDebito[] = avisos.map((a) => {
     const texto = a.dataNotificacao || a.notificadoEm;
     const iso = parseDataBr(texto)?.toISOString().replace(/\D/g, "").slice(0, 14) ?? "";
@@ -354,9 +380,57 @@ async function main(): Promise<void> {
       id: `APP-${a.placa}-${iso}`,
     };
   });
-  const r = await gravarDebitosEstacionamento(linhas);
-  console.log(`\nPlanilha: ${r.caminho}`);
-  console.log(`  novos: ${r.novos} | atualizados: ${r.atualizados}`);
+  const avisosMsg: AvisoMensagem[] = linhas.map((l) => ({
+    placa: l.placa,
+    cidade: l.cidade,
+    dataNotificacao: l.dataNotificacao,
+    dataTexto: l.dataTexto,
+    valor: l.valor,
+    status: l.status,
+  }));
+
+  if (dryRun) {
+    // Dry-run: lê o app e mostra as mensagens. Não grava planilha, API nem arquivos.
+    console.log("\nDry-run: planilha e API Lanza não foram gravadas.");
+  } else {
+    const pasta = os.tmpdir();
+    const saida = argValor("--out") ?? path.join(pasta, "sigapay_app_avisos.json");
+    const payloadSaida = argValor("--payload-out") ?? path.join(pasta, "sigapay_app_payload.json");
+    const payload = montarPayload(avisos);
+    fs.writeFileSync(saida, JSON.stringify(avisos, null, 2), "utf8");
+    fs.writeFileSync(payloadSaida, JSON.stringify(payload, null, 2), "utf8");
+    console.log(`\nJSON: ${saida}`);
+    console.log(`Payload para a API: ${payloadSaida}`);
+
+    if (!process.argv.includes("--sem-planilha")) {
+      try {
+        const r = await gravarDebitosEstacionamento(linhas);
+        console.log(`\nPlanilha: ${r.caminho}`);
+        console.log(`  novos: ${r.novos} | atualizados: ${r.atualizados}`);
+      } catch (e) {
+        console.log(`\nFalha ao gravar na planilha: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+
+    // Grava na API Lanza (POST /api/sync/estacionamento).
+    try {
+      const { ENV_API, carregarEnvDoUsuario } = await import("./lib/carregarEnvUsuario.js");
+      carregarEnvDoUsuario([...ENV_API]);
+      const { apiRequest } = await import("./lib/apiLanza.js");
+      const resp = await apiRequest<Record<string, unknown>>("POST", "/api/sync/estacionamento", {
+        payload,
+        dryRun: false,
+      });
+      console.log(
+        `\nAPI: novos ${resp.novos ?? 0} | atualizados ${resp.atualizados ?? 0} | sem alteração ${resp.semAlteracao ?? 0} | ignorados ${resp.ignorados ?? 0}`,
+      );
+      for (const a of (resp.avisos as string[] | undefined) ?? []) console.log(`  aviso: ${a}`);
+    } catch (e) {
+      console.log(`\nFalha ao gravar na API: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+
+  await emitirMensagensEstacionamento(avisosMsg, dryRun);
 }
 
 /** "R$ 12,50" -> 12.5; devolve null se não for valor. */

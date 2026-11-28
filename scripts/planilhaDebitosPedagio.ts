@@ -165,10 +165,12 @@ async function carregarInfoDoContrato(): Promise<{ info: Map<string, InfoPlaca>;
   const cParceiro = col["parceiro"];
   const cModelo = col["marca/modelo"];
   const cInicio = col["início"] ?? col["inicio"];
+  const cSituacao = col["situação"] ?? col["situacao"];
   if (!cPlaca || !cParceiro) throw new Error('Planilha de contratos sem colunas "Placa" e "Parceiro".');
 
   const info = new Map<string, InfoPlaca>();
   const inicios = new Map<string, number>();
+  const situacoes = new Map<string, string>();
   for (let r = 2; r <= ws.rowCount; r++) {
     const row = ws.getRow(r);
     const placa = compactPlaca(textoDaCelula(row.getCell(cPlaca).value));
@@ -186,8 +188,10 @@ async function carregarInfoDoContrato(): Promise<{ info: Map<string, InfoPlaca>;
     const modelo = cModelo ? textoDaCelula(row.getCell(cModelo).value).trim() : "";
     info.set(placa, { modelo, marcaModelo: modelo, parceiro });
     inicios.set(placa, inicio);
+    situacoes.set(placa, cSituacao ? textoDaCelula(row.getCell(cSituacao).value).trim() : "ativo");
   }
-  return { info, ativas: [...info.keys()] };
+  const ativas = [...info.keys()].filter((p) => /^ativo$/i.test(situacoes.get(p) ?? ""));
+  return { info, ativas };
 }
 
 /**
@@ -339,11 +343,24 @@ async function main(): Promise<void> {
 
   const { info, ativas } = await carregarInfoPorPlaca();
 
+  // Veículo inativo (ou de venda) fica fora da planilha e das mensagens.
+  const ativasSet = new Set(ativas);
+  const foraDaFrota = new Set<string>();
+  const itensFrota = itens.filter((it) => {
+    const placa = placaReferencia(it.placa ?? "");
+    if (ativasSet.has(placa)) return true;
+    foraDaFrota.add(placa);
+    return false;
+  });
+  if (foraDaFrota.size > 0) {
+    console.log(`Ignoradas (veículo inativo ou fora da frota): ${[...foraDaFrota].sort().join(", ")}`);
+  }
+
   // parceiro → placa → passagens
   const porParceiro = new Map<string, Map<string, Item[]>>();
   const parceiroDaPlaca = (placa: string): string =>
     PARCEIRO_MANUAL[placa] || info.get(placa)?.parceiro || SEM_PARCEIRO;
-  for (const it of itens) {
+  for (const it of itensFrota) {
     const placa = placaReferencia(it.placa ?? "");
     const parceiro = parceiroDaPlaca(placa);
     if (!porParceiro.has(parceiro)) porParceiro.set(parceiro, new Map());
@@ -519,13 +536,13 @@ async function main(): Promise<void> {
     await wb.xlsx.writeFile(salvo);
   }
 
-  const totalValor = itens.reduce((s, i) => s + (i.valor ?? 0), 0);
-  const placas = new Set(itens.map((i) => placaReferencia(i.placa ?? ""))).size;
+  const totalValor = itensFrota.reduce((s, i) => s + (i.valor ?? 0), 0);
+  const placas = new Set(itensFrota.map((i) => placaReferencia(i.placa ?? ""))).size;
   console.log(`Planilha gerada: ${salvo}`);
   if (semDebito.length) console.log(`Sem débito: ${semDebito.join(", ")}`);
   const totalTexto = totalValor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
   console.log(
-    `${itens.length} passagem(ns) | ${placas} placa(s) com débito | ${semDebito.length} sem débito | ${parceirosOrdenados.length} parceiro(s) | total ${totalTexto}`,
+    `${itensFrota.length} passagem(ns) | ${placas} placa(s) com débito | ${semDebito.length} sem débito | ${parceirosOrdenados.length} parceiro(s) | total ${totalTexto}`,
   );
 }
 

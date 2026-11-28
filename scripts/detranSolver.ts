@@ -12,8 +12,8 @@
  *      UMA vez a tela de consulta de veículo — assim o portal renderiza o widget
  *      Turnstile e capturamos o sitekey. A partir daí é automático.
  *   2. Capturamos da rede o JWT (Authorization), X-Empresa e X-App-Version.
- *   3. Para cada veículo ATIVO/SC da frota (API Lanza; planilha de contratos só se a API falhar,
- *      sem RENAVAM, então sem consulta): minamos um token Turnstile fresco no
+ *   3. Para cada veículo ATIVO/SC da frota (API Lanza; planilha de contratos só se a API falhar):
+ *      minamos um token Turnstile fresco no
  *      próprio browser e chamamos requisitar-consulta?...&c=<token> +
  *      resposta-consulta, gravando o payload.
  *   4. Fecha o Chrome assim que o login (JWT) é capturado e grava DETRAN_SC_* no env.
@@ -493,15 +493,13 @@ async function baixarPdfsNoChrome(
 
 /**
  * Veículos a consultar no DETRAN (frota da API Lanza) e o cadastro para planilha e mensagens.
- * Sem API, a planilha de contratos entra como fallback, sem RENAVAM: nada é consultado,
- * e o erro sai antes de abrir o Chrome.
+ * Sem API, a planilha de contratos entra como fallback (com RENAVAM na coluna 14). Se nenhum
+ * veículo tiver RENAVAM, o erro sai antes de abrir o Chrome.
  */
 async function carregarFrotaParaConsulta(placaFiltro?: string) {
   const frota = await carregarFrotaLanza({ placa: placaFiltro });
   if (frota.origem === "contratos") {
-    console.log(
-      `AVISO: API Lanza indisponível (${frota.motivoFallback}). Frota lida da planilha de contratos, sem RENAVAM.\n`,
-    );
+    console.log(`AVISO: API Lanza indisponível (${frota.motivoFallback}). Frota lida da planilha de contratos.\n`);
   }
   const veiculos = frota.veiculos
     .filter((v) => v.renavam)

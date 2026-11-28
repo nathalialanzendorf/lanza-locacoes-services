@@ -3,8 +3,8 @@
  * (GET /api/veiculos, /api/parceiros e /api/parceiros/vinculos).
  *
  * Fallback: só se a API falhar, a planilha `Contratos - frota.xlsx` entra no lugar.
- * Ela tem placa, marca/modelo e parceiro, mas não tem RENAVAM nem UF. Por isso os
- * veículos de fallback vêm com `renavam: null` e não são consultados no DETRAN.
+ * Ela tem placa, marca/modelo, parceiro e RENAVAM (coluna 14). Não tem UF; sem UF
+ * o veículo entra como SC, igual à API.
  */
 import ExcelJS from "exceljs";
 
@@ -14,7 +14,7 @@ import { apiRequest } from "./apiLanza.js";
 
 export type VeiculoFrota = {
   placa: string;
-  /** Só dígitos, sem zeros à esquerda. null quando falta (ou quando vem da planilha de contratos). */
+  /** Só dígitos, sem zeros à esquerda. null quando a fonte não tem o RENAVAM. */
   renavam: string | null;
   marcaModelo: string;
   /** "" quando a API não tem vínculo de parceiro para o veículo. */
@@ -81,9 +81,10 @@ async function carregarDaApi(): Promise<{ ativos: VeiculoFrota[]; todos: Veiculo
       parceiro: parceiroDoVeiculo.get(v.id ?? "") ?? "",
     };
     todos.push(veiculo);
-    // Mesmo critério de sempre: ativo, de SC (ou sem UF) e com RENAVAM.
+    // Consulta: só ativos, de locação (não venda nem particular), de SC (ou sem UF) e com RENAVAM.
     const naFrota =
       v.ativo !== false &&
+      v.tipoFrota === "locacao" &&
       (!v.ufRegistro || String(v.ufRegistro).toUpperCase() === "SC") &&
       veiculo.renavam !== null;
     if (naFrota) ativos.push(veiculo);
@@ -100,7 +101,8 @@ function dataPt(s: string): number {
 /**
  * Fallback: uma linha por placa, a do contrato mais recente (coluna Início).
  * Entra na frota ativa quem está com situação "ativo" nessa linha.
- * Colunas: 1 Placa, 2 Marca/modelo, 3 Parceiro, 7 Início, 9 Situação.
+ * Colunas: 1 Placa, 2 Marca/modelo, 3 Parceiro, 7 Início, 9 Situação, 14 RENAVAM.
+ * O RENAVAM é o da placa, em qualquer linha dela (é o mesmo em todas).
  */
 async function carregarDaPlanilhaContratos(): Promise<{ ativos: VeiculoFrota[]; todos: VeiculoFrota[] }> {
   const wb = new ExcelJS.Workbook();
@@ -110,11 +112,14 @@ async function carregarDaPlanilhaContratos(): Promise<{ ativos: VeiculoFrota[]; 
 
   const texto = (n: number, r: ExcelJS.Row): string => String(r.getCell(n).text ?? "").trim();
   const ultimo = new Map<string, { data: number; situacao: string; veiculo: VeiculoFrota }>();
+  const renavamDaPlaca = new Map<string, string>();
   ws.eachRow((r, i) => {
     if (i < 2) return;
     const placa = texto(1, r);
     const chave = compactPlaca(placa);
     if (!chave) return;
+    const ren = normRenavam(texto(14, r));
+    if (ren) renavamDaPlaca.set(chave, ren);
     const data = dataPt(texto(7, r));
     const atual = ultimo.get(chave);
     if (atual && atual.data > data) return;
@@ -124,6 +129,8 @@ async function carregarDaPlanilhaContratos(): Promise<{ ativos: VeiculoFrota[]; 
       veiculo: { placa, renavam: null, marcaModelo: texto(2, r), parceiro: texto(3, r) },
     });
   });
+  for (const [chave, x] of ultimo) x.veiculo.renavam = renavamDaPlaca.get(chave) ?? null;
+
   const todos = [...ultimo.values()].map((x) => x.veiculo);
   const ativos = [...ultimo.values()]
     .filter((x) => /^ativo$/i.test(x.situacao))
