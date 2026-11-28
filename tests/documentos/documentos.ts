@@ -50,7 +50,7 @@ export const CRLV = {
     "NOME DO PROPRIETÁRIO",
     "UF",
     "RAB2C34",
-    "9BWZZZ377VT004251",
+    "9BGKS48Y0DG123456",
     "01234567890",
     "FORD/FIESTA SEDAN 1.6 GNV",
     "2012/2013",
@@ -60,7 +60,7 @@ export const CRLV = {
   ],
   esperado: {
     placa: "RAB-2C34",
-    chassi: "9BWZZZ377VT004251",
+    chassi: "9BGKS48Y0DG123456",
     renavam: "01234567890",
     marcaModelo: "FORD/FIESTA SEDAN 1.6 GNV",
     anoModelo: "2012/2013",
@@ -73,9 +73,10 @@ export const CRLV = {
 export const COMPROVANTE = {
   linhas: [
     "CELESC DISTRIBUIÇÃO S.A.",
+    "CONTA DE ENERGIA ELÉTRICA",
     "Cliente: JOAO CARLOS PEREIRA DOS SANTOS",
-    "Endereço: RUA DAS FLORES, 123 APTO 45",
-    "Bairro: CENTRO",
+    "RUA DAS FLORES, 123 APTO 45",
+    "CENTRO",
     "88010-400 - FLORIANOPOLIS - SC",
     "Telefone: (48) 99999-1234",
     "E-mail: joao.pereira@exemplo.com.br",

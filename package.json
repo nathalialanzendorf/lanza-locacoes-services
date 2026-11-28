@@ -13,7 +13,7 @@
     "pedagio": "tsx scripts/consultarPedagio.ts",
     "estacionamento": "tsx scripts/consultarEstacionamento.ts",
     "run": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/lanza.ps1",
-    "test:documentos": "tsx --test \"tests/documentos/*.test.ts\"",
+    "test:documentos": "tsx --test --test-force-exit \"tests/documentos/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "typecheck:api": "tsc --noEmit -p packages/api",
     "typecheck:db": "tsc --noEmit -p packages/db",

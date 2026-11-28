@@ -14,5 +14,5 @@
       "@lanza/storage": ["packages/storage/src/index.ts"]
     }
   },
-  "include": ["src/**/*", "src/*.d.ts", "packages/**/*", "scripts/**/*"]
+  "include": ["src/**/*", "src/*.d.ts", "packages/**/*", "scripts/**/*", "tests/**/*"]
 }

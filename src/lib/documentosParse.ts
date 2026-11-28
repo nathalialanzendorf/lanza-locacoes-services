@@ -390,10 +390,25 @@ function comprovanteParseOk(parsed: ComprovanteParseResult): boolean {
   return true;
 }
 
+/** Quantas imagens embutidas de um PDF escaneado passam por OCR, da maior para a menor. */
+const MAX_IMAGENS_OCR_PDF = 3;
+
+function crlvParseOk(parsed: CrlvParseResult): boolean {
+  return Boolean(parsed.placa && (parsed.chassi || parsed.renavam));
+}
+
+/**
+ * O pdf.js embutido no `pdf-parse` falha com "bad XRef entry" em vários PDFs válidos quando recebe
+ * um `Buffer` do Node (pool interno / byteOffset). Com um `Uint8Array` próprio a leitura funciona.
+ */
+function pdfParseUint8(buffer: Buffer) {
+  return pdfParse(new Uint8Array(buffer) as unknown as Buffer);
+}
+
 async function textoPdf(buffer: Buffer, avisoOcr: string): Promise<{ text: string; avisos: string[] }> {
   const avisos: string[] = [];
   try {
-    const data = await pdfParse(buffer);
+    const data = await pdfParseUint8(buffer);
     const text = (data.text || "").trim();
     if (text.length < 30) {
       avisos.push(avisoOcr);
@@ -430,7 +445,11 @@ async function extrairTextoComOcr(
           text = text.trim() ? `${text}\n${digitos}` : digitos;
         }
       }
-      avisos.push(msg);
+      if (!text.trim()) {
+        avisos.push(`OCR não reconheceu texto na imagem do ${opts.docLabel}.`);
+      } else if (!avisos.includes(msg)) {
+        avisos.push(msg);
+      }
       return { text, viaOcr: true };
     } catch {
       avisos.push(`Falha no OCR do ${opts.docLabel} — preencha manualmente.`);
@@ -454,15 +473,26 @@ async function extrairTextoComOcr(
     return { text: pdf.text, avisos, viaOcr: false };
   }
 
-  const imagens = extrairImagensEmbutidasPdf(buffer);
-  const imagem = escolherMaiorImagemEmbutida(imagens);
-  if (!imagem) {
-    avisos.push(opts.avisoSemImagem);
+  // Tenta as imagens embutidas da maior para a menor (a página principal costuma ser a maior,
+  // mas um JPEG corrompido ou um logotipo não pode impedir a leitura das demais).
+  const imagens = extrairImagensEmbutidasPdf(buffer)
+    .sort((a, b) => b.length - a.length)
+    .slice(0, MAX_IMAGENS_OCR_PDF);
+  if (!imagens.length) {
+    if (pdf.text.length < 30) avisos.push(opts.avisoSemImagem);
     return { text: pdf.text, avisos, viaOcr: false };
   }
 
-  const r = await ocr(imagem, opts.avisoOcrOk);
-  return { text: r.text || pdf.text, avisos, viaOcr: r.viaOcr };
+  let melhor = "";
+  for (const imagem of imagens) {
+    const r = await ocr(imagem, opts.avisoOcrOk);
+    if (r.text.length > melhor.length) melhor = r.text;
+    if (r.text && opts.parseOk(r.text)) {
+      melhor = r.text;
+      break;
+    }
+  }
+  return { text: melhor || pdf.text, avisos, viaOcr: true };
 }
 
 export async function extrairTextoCnh(
@@ -493,6 +523,20 @@ export async function extrairTextoComprovante(
   });
 }
 
+/** CRLV: PDF com texto lido direto; JPEG/PNG e PDF escaneado passam por OCR. */
+export async function extrairTextoCrlv(
+  buffer: Buffer,
+  nomeArquivo: string,
+): Promise<{ text: string; avisos: string[]; viaOcr: boolean }> {
+  return extrairTextoComOcr(buffer, nomeArquivo, {
+    docLabel: "CRLV",
+    avisoPoucoTexto: "PDF com pouco texto — tentando OCR na imagem do CRLV.",
+    avisoOcrOk: "Dados lidos por OCR a partir da imagem do CRLV.",
+    avisoSemImagem: "Nenhuma imagem encontrada no PDF. Envie foto do CRLV ou preencha manualmente.",
+    parseOk: (text) => crlvParseOk(parseCrlvText(text)),
+  });
+}
+
 export async function extrairTextoDocumento(
   buffer: Buffer,
   nomeArquivo: string,
@@ -502,7 +546,7 @@ export async function extrairTextoDocumento(
 
   if (ext === ".pdf") {
     try {
-      const data = await pdfParse(buffer);
+      const data = await pdfParseUint8(buffer);
       const text = (data.text || "").trim();
       if (text.length < 30) {
         avisos.push(
@@ -1196,7 +1240,7 @@ function findLineValue(lines: string[], ...labels: string[]): string | null {
   return null;
 }
 
-const CRLV_LABEL_VALUES = new Set([
+const CRLV_LABEL_VALUES = new Set(([
   "PLACA",
   "CHASSI",
   "RENAVAM",
@@ -1233,10 +1277,17 @@ const CRLV_LABEL_VALUES = new Set([
   "DATA",
   "EXERCÍCIO",
   "EXERCICIO",
-]);
+]).flatMap((v) => [v, v.replace(/\s*\/\s*/g, " / ")]));
 
+/** Maiúsculas, espaços únicos e " / " com espaços (o OCR perde ou troca o espaço ao redor da barra). */
 function normalizeCrlvToken(s: string): string {
-  return s.replace(/\s+/g, " ").trim().toUpperCase();
+  return s.replace(/\s+/g, " ").replace(/\s*\/\s*/g, " / ").trim().toUpperCase();
+}
+
+/** Chassi válido não tem I, O nem Q: o OCR lê "O" no lugar de "0" e "I" no lugar de "1". */
+function normalizarChassi(token: string): string | null {
+  const c = token.replace(/\s/g, "").toUpperCase().replace(/[OQ]/g, "0").replace(/I/g, "1");
+  return /^[A-HJ-NPR-Z0-9]{17}$/.test(c) ? c : null;
 }
 
 function isPlacaValida(token: string): boolean {
@@ -1307,7 +1358,7 @@ function matchCrlvLabelLine(line: string): CrlvLabelKey | null {
   const u = normalizeCrlvToken(line);
   for (const { key, patterns, exact } of CRLV_LABEL_PATTERNS) {
     for (const p of patterns) {
-      const pu = p.toUpperCase();
+      const pu = normalizeCrlvToken(p);
       if (exact) {
         if (u === pu || u === `${pu}:` || u.startsWith(`${pu} `)) {
           if (key === "placa" && u.includes("ANTERIOR")) continue;
@@ -1335,7 +1386,7 @@ function findCrlvLineValue(lines: string[], ...labels: string[]): string | null 
     const line = lines[i]!;
     const u = normalizeCrlvToken(line);
     for (const lab of labels) {
-      const lu = lab.toUpperCase();
+      const lu = normalizeCrlvToken(lab);
       const matches =
         u === lu ||
         u === `${lu}:` ||
@@ -1368,7 +1419,7 @@ function parseCrlvColumnLayout(lines: string[]): Partial<CrlvParseResult> {
       const key = matchCrlvLabelLine(lines[i]!);
       if (!key) break;
       const labelPatterns = CRLV_LABEL_PATTERNS.find((p) => p.key === key)?.patterns ?? [];
-      const pureLabel = labelPatterns.some((p) => normalizeCrlvToken(lines[i]!) === p.toUpperCase());
+      const pureLabel = labelPatterns.some((p) => normalizeCrlvToken(lines[i]!) === normalizeCrlvToken(p));
       if (!pureLabel) break;
       keys.push(key);
       i++;
@@ -1395,8 +1446,8 @@ function assignCrlvField(out: Partial<CrlvParseResult>, key: CrlvLabelKey, val: 
       if (isPlacaValida(v)) out.placa = formatPlacaHyphen(v);
       break;
     case "chassi": {
-      const c = v.replace(/\s/g, "").toUpperCase();
-      if (/^[A-HJ-NPR-Z0-9]{17}$/.test(c)) out.chassi = c;
+      const c = normalizarChassi(v);
+      if (c) out.chassi = c;
       break;
     }
     case "renavam": {
@@ -1422,13 +1473,15 @@ function assignCrlvField(out: Partial<CrlvParseResult>, key: CrlvLabelKey, val: 
     case "proprietario":
       out.proprietarioNome = v;
       break;
-    case "uf":
-      if (/^[A-Z]{2}$/.test(v)) out.ufRegistro = v;
+    case "uf": {
+      const uf = v.toUpperCase(); // OCR costuma devolver "Sc"
+      if (UF_SIGLAS.has(uf)) out.ufRegistro = uf;
       else {
-        const um = v.match(/\b([A-Z]{2})\b/);
-        if (um) out.ufRegistro = um[1];
+        const um = uf.match(/\b([A-Z]{2})\b/);
+        if (um && UF_SIGLAS.has(um[1]!)) out.ufRegistro = um[1];
       }
       break;
+    }
     case "placaAnterior":
     case "especieTipo":
     case "skip":
@@ -1505,9 +1558,22 @@ export function parseCrlvText(text: string): CrlvParseResult {
 
   Object.assign(out, parseCrlvColumnLayout(lines));
 
-  let m = raw.match(/CHASSI\s*[:\s]*([A-HJ-NPR-Z0-9]{17})/i);
-  if (!m) m = raw.match(/\b([A-HJ-NPR-Z0-9]{17})\b/);
-  if (m && m[1]!.length === 17) out.chassi = m[1]!.toUpperCase();
+  let m: RegExpMatchArray | null = null;
+  if (!out.chassi) {
+    m = raw.match(/CHASSI\s*[:\s]*([A-HJ-NPR-Z0-9]{17})/i);
+    if (!m) m = raw.match(/\b([A-HJ-NPR-Z0-9]{17})\b/);
+    if (m && m[1]!.length === 17) out.chassi = m[1]!.toUpperCase();
+  }
+  if (!out.chassi) {
+    // Token de 17 caracteres com I/O/Q (confusão de OCR com 1 e 0).
+    for (const tok of raw.match(/\b[A-Z0-9]{17}\b/gi) ?? []) {
+      const c = normalizarChassi(tok);
+      if (c) {
+        out.chassi = c;
+        break;
+      }
+    }
+  }
 
   m = raw.match(/RENAVAM\s*[:\s]*(\d{10,11})\b/i);
   if (m) out.renavam = m[1]!;
@@ -1692,7 +1758,7 @@ export async function lerDocumentoUpload(input: {
       };
     }
     case "crlv": {
-      const { text, avisos: extAvisos } = await extrairTextoDocumento(buf, input.nomeArquivo);
+      const { text, avisos: extAvisos } = await extrairTextoCrlv(buf, input.nomeArquivo);
       const campos = parseCrlvText(text);
       return {
         tipo: input.tipo,

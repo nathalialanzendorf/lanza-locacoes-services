@@ -57,17 +57,28 @@ export function warmupOcrWorker(): void {
   });
 }
 
-async function prepararImagemOcr(buffer: Buffer): Promise<Buffer> {
+/**
+ * Normaliza a imagem para o OCR. Devolve `null` quando a imagem não decodifica (JPEG corrompido,
+ * dados que não são imagem): o Tesseract lança erro assíncrono sem tratamento nesses casos e
+ * derrubaria o processo, então a imagem inválida nunca chega a ele.
+ * `failOn: "none"` tolera JPEGs com bytes sobrando (comum em imagens extraídas de PDF).
+ */
+async function prepararImagemOcr(buffer: Buffer): Promise<Buffer | null> {
+  let sharp: (typeof import("sharp"))["default"];
   try {
-    const sharp = (await import("sharp")).default;
-    return await sharp(buffer)
+    sharp = (await import("sharp")).default;
+  } catch {
+    return buffer; // sem sharp: tenta o OCR direto na imagem original
+  }
+  try {
+    return await sharp(buffer, { failOn: "none" })
       .rotate()
       .resize({ width: 1600, withoutEnlargement: true })
       .grayscale()
       .jpeg({ quality: 82, mozjpeg: true })
       .toBuffer();
   } catch {
-    return buffer;
+    return null;
   }
 }
 
@@ -84,6 +95,7 @@ async function recognizeComTimeout(worker: Worker, prep: Buffer): Promise<string
 export async function ocrDocumentoImagem(buffer: Buffer): Promise<string> {
   try {
     const prep = await prepararImagemOcr(buffer);
+    if (!prep) return "";
     const worker = await workerPor();
     return await recognizeComTimeout(worker, prep);
   } catch {
@@ -95,6 +107,7 @@ export async function ocrDocumentoImagem(buffer: Buffer): Promise<string> {
 export async function ocrDocumentoImagemDigitos(buffer: Buffer): Promise<string> {
   try {
     const prep = await prepararImagemOcr(buffer);
+    if (!prep) return "";
     const worker = await workerPor();
     const { PSM } = await loadTesseract();
     await worker.setParameters({

@@ -16,16 +16,9 @@ function escaparTextoPdf(texto: string): string {
   return texto.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
 }
 
-/**
- * Comentário de preenchimento no cabeçalho do PDF. O código de leitura decodifica o base64 com
- * `Buffer.from`, que usa o pool interno do Node para buffers < 4 KB, e o pdf.js do `pdf-parse`
- * ignora o `byteOffset` desses buffers. PDFs reais têm dezenas de KB; os de teste precisam passar de 4 KB.
- */
-const PREENCHIMENTO = `%${"-".repeat(5000)}\n`;
-
 /** Monta um PDF a partir de objetos já serializados (calcula xref e trailer). */
 function montarPdf(objetos: Buffer[]): Buffer {
-  const partes: Buffer[] = [Buffer.from(`%PDF-1.4\n%\xe2\xe3\xcf\xd3\n${PREENCHIMENTO}`, "latin1")];
+  const partes: Buffer[] = [Buffer.from("%PDF-1.4\n%\xe2\xe3\xcf\xd3\n", "latin1")];
   const offsets: number[] = [];
   let pos = partes[0]!.length;
 
@@ -45,17 +38,7 @@ function montarPdf(objetos: Buffer[]): Buffer {
   for (const off of offsets) xref += `${String(off).padStart(10, "0")} 00000 n \n`;
   xref += `trailer\n<< /Size ${objetos.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`;
   partes.push(Buffer.from(xref, "latin1"));
-
-  // `Buffer.alloc` nunca usa o pool interno do Node. O pdf.js do `pdf-parse` ignora o
-  // `byteOffset` do Buffer e leria bytes errados de um PDF pequeno vindo do pool.
-  const total = partes.reduce((soma, p) => soma + p.length, 0);
-  const saida = Buffer.alloc(total);
-  let desloc = 0;
-  for (const p of partes) {
-    p.copy(saida, desloc);
-    desloc += p.length;
-  }
-  return saida;
+  return Buffer.concat(partes);
 }
 
 /** PDF de uma página com texto selecionável (uma linha de texto por linha informada). */
