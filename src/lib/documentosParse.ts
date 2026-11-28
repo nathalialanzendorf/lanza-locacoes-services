@@ -143,6 +143,20 @@ function parseDataBr(s: string): number {
   return new Date(p[2], p[1] - 1, p[0]).getTime();
 }
 
+/**
+ * Linha de valor logo abaixo de "NOME E SOBRENOME": nome seguido (ou não) da data da 1ª habilitação.
+ * No OCR da CNH-e a linha vem com ruído, ex.: "NOME SOBRENOME ) (29/03/2022 J)".
+ */
+function nomeDeLinhaCnh(linha: string | undefined): { nome: string; data?: string } | null {
+  if (!linha) return null;
+  const s = linha.replace(/[()[\]{}|<>_=]/g, " ").replace(/\s+/g, " ").trim();
+  const m = s.match(
+    /^([A-ZÀ-Ú][A-ZÀ-Ú'.-]*(?:\s+[A-ZÀ-Ú][A-ZÀ-Ú'.-]*){1,8}?)(?:\s+(\d{2}\/\d{2}\/\d{4}))?(?:\s+(?![A-ZÀ-Ú]{3})\S{1,12})*$/i,
+  );
+  if (!m || !isNomeCnhValido(m[1]!)) return null;
+  return { nome: m[1]!.trim(), data: m[2] };
+}
+
 function extrairNomeCnh(
   text: string,
   lines: string[],
@@ -158,11 +172,16 @@ function extrairNomeCnh(
 
   for (let i = 0; i < lines.length; i++) {
     if (/NOME\s+E\s+SOBRENOME|NOME\s+COMPLETO/i.test(lines[i]!)) {
-      const prox = lines[i + 1]?.trim();
-      const nm = prox?.match(/^([A-ZÀ-Ú][A-ZÀ-Ú\s'.-]{4,}?)(?:\s+(\d{2}\/\d{2}\/\d{4}))?\s*$/i);
-      if (nm && isNomeCnhValido(nm[1]!)) {
-        return { nome: nm[1]!.trim(), primeiraHabilitacao: nm[2] ?? undefined };
-      }
+      const nm = nomeDeLinhaCnh(lines[i + 1]);
+      if (nm) return { nome: nm.nome, primeiraHabilitacao: nm.data };
+    }
+  }
+
+  // O OCR às vezes perde o rótulo "NOME E SOBRENOME": o nome fica logo abaixo do título da CNH.
+  for (let i = 0; i < lines.length - 1; i++) {
+    if (/CARTEIRA\s+NACIONAL\s+DE\s+HABILITA/i.test(lines[i]!)) {
+      const nm = nomeDeLinhaCnh(lines[i + 1]);
+      if (nm) return { nome: nm.nome, primeiraHabilitacao: nm.data };
     }
   }
 
@@ -428,7 +447,11 @@ async function extrairTextoComOcr(
   const ext = path.extname(nomeArquivo).toLowerCase();
   const avisos: string[] = [];
 
-  async function ocr(bufferImagem: Buffer, msg: string): Promise<{ text: string; viaOcr: boolean }> {
+  async function ocr(
+    bufferImagem: Buffer,
+    msg: string,
+    avisarSemTexto = true,
+  ): Promise<{ text: string; viaOcr: boolean }> {
     try {
       let text = await ocrDocumentoImagem(bufferImagem);
       if (!extrairOnzeDigitos(text).length) {
@@ -438,8 +461,9 @@ async function extrairTextoComOcr(
         }
       }
       if (!text.trim()) {
-        avisos.push(`OCR não reconheceu texto na imagem do ${opts.docLabel}.`);
-      } else if (!avisos.includes(msg)) {
+        const semTexto = `OCR não reconheceu texto na imagem do ${opts.docLabel}.`;
+        if (avisarSemTexto && !avisos.includes(semTexto)) avisos.push(semTexto);
+      } else if (avisarSemTexto && !avisos.includes(msg)) {
         avisos.push(msg);
       }
       return { text, viaOcr: true };
@@ -475,15 +499,22 @@ async function extrairTextoComOcr(
     return { text: pdf.text, avisos, viaOcr: false };
   }
 
+  // PDF que já tem texto próprio: as imagens (logotipo, selo) são só uma segunda chance e não
+  // devem gerar aviso de OCR nem trocar um texto bom por lixo.
+  const pdfTemTexto = pdf.text.length >= 30;
   let melhor = "";
+  let melhorOk = false;
   for (const imagem of imagens) {
-    const r = await ocr(imagem, opts.avisoOcrOk);
+    const r = await ocr(imagem, opts.avisoOcrOk, !pdfTemTexto);
     if (r.text.length > melhor.length) melhor = r.text;
     if (r.text && opts.parseOk(r.text)) {
       melhor = r.text;
+      melhorOk = true;
       break;
     }
   }
+  if (pdfTemTexto && !melhorOk) return { text: pdf.text, avisos, viaOcr: false };
+  if (melhorOk && pdfTemTexto && !avisos.includes(opts.avisoOcrOk)) avisos.push(opts.avisoOcrOk);
   return { text: melhor || pdf.text, avisos, viaOcr: true };
 }
 
@@ -720,14 +751,10 @@ export function parseCnhText(text: string): CnhParseResult {
 
   for (let i = 0; i < lines.length; i++) {
     if (/NOME\s+E\s+SOBRENOME|NOME\s+COMPLETO/i.test(lines[i]!)) {
-      const prox = lines[i + 1]?.trim();
-      const nm = prox?.match(/^([A-ZÀ-Ú][A-ZÀ-Ú\s'.-]{4,}?)(?:\s+\d{2}\/\d{2}\/\d{4})?\s*$/i);
-      if (nm && isNomeCnhValido(nm[1]!)) {
-        out.nome = nm[1]!.replace(/\s+/g, " ").trim();
-        if (!out.cnh!.primeiraHabilitacao) {
-          const dm = prox!.match(/\b(\d{2}\/\d{2}\/\d{4})\b/);
-          if (dm) out.cnh!.primeiraHabilitacao = dm[1];
-        }
+      const nm = nomeDeLinhaCnh(lines[i + 1]);
+      if (nm) {
+        out.nome = nm.nome;
+        if (!out.cnh!.primeiraHabilitacao && nm.data) out.cnh!.primeiraHabilitacao = nm.data;
         break;
       }
     }
@@ -956,6 +983,47 @@ function sanitizarEnderecoComprovante(end: EnderecoParse): void {
   if (end.cidade && isComprovanteNoiseValue(end.cidade)) end.cidade = null;
 }
 
+const DOMINIOS_EMAIL_COMUNS = [
+  "gmail.com",
+  "hotmail.com",
+  "hotmail.com.br",
+  "outlook.com",
+  "outlook.com.br",
+  "yahoo.com",
+  "yahoo.com.br",
+  "icloud.com",
+  "live.com",
+  "msn.com",
+  "uol.com.br",
+  "bol.com.br",
+  "terra.com.br",
+  "ig.com.br",
+  "globo.com",
+  "protonmail.com",
+].sort((a, b) => b.length - a.length);
+
+/**
+ * O OCR em português não reconhece o "@" e o lê como "Q", "&", "©" ou "(" (às vezes seguido de "g").
+ * Para não inventar endereço, só reconstrói quando a linha tem rótulo "E-mail", termina em domínio
+ * comum (gmail.com, hotmail.com...) e há um desses símbolos colado no fim do usuário.
+ */
+function recuperarEmailOcr(lines: string[]): string | null {
+  for (const linha of lines) {
+    const m = linha.match(/\be-?\s?mail\s*[:.]?\s*(\S.*)$/i);
+    if (!m) continue;
+    const s = m[1]!.replace(/\s+/g, "");
+    const baixo = s.toLowerCase();
+    for (const dominio of DOMINIOS_EMAIL_COMUNS) {
+      if (!baixo.endsWith(dominio)) continue;
+      const usuario = s.slice(0, s.length - dominio.length).replace(/[Q&©(]{1,3}g?$/, "");
+      if (usuario.length === s.length - dominio.length) break; // sem símbolo no lugar do "@"
+      if (/^[\w.+-]{2,}$/.test(usuario)) return `${usuario.toLowerCase()}@${dominio}`;
+      break;
+    }
+  }
+  return null;
+}
+
 export function parseComprovanteText(text: string): ComprovanteParseResult {
   const avisos: string[] = [];
   if (!text?.trim() || text.trim().length < 15) {
@@ -995,11 +1063,38 @@ export function parseComprovanteText(text: string): ComprovanteParseResult {
     if (titM && !isComprovanteNoiseValue(titM[1])) out.titular = titM[1]!.trim();
   }
 
+  // Faturas (ex.: NF3e de energia) em que o rótulo vem colado DEPOIS do valor no texto do PDF:
+  // "FULANO DE TALNOME:" e "88708-040CEP:TUBARAO SCCIDADE:".
+  if (!out.titular) {
+    for (const l of lines) {
+      const nm = l.match(/^(.{5,60}?)\s*NOME:\s*$/);
+      if (nm && /^[A-ZÀ-Ú][A-ZÀ-Ú\s'.-]+$/.test(nm[1]!) && !isComprovanteNoiseValue(nm[1]!)) {
+        out.titular = nm[1]!.trim();
+        break;
+      }
+    }
+  }
+  for (const l of lines) {
+    const cm = l.match(/CEP:\s*(.+?)\s*([A-Z]{2})\s*CIDADE:\s*$/);
+    if (cm && UF_SIGLAS.has(cm[2]!)) {
+      if (!out.endereco!.cidade) out.endereco!.cidade = limparCidadeNome(cm[1]!.trim());
+      if (!out.endereco!.uf) out.endereco!.uf = cm[2]!;
+      break;
+    }
+  }
+
   const telM = flat.match(/(?:Tel(?:efone)?|Celular|Fone)\s*[:\s]*([\d()\s\-+]{10,18})/i);
   if (telM) out.telefone = telM[1]!.replace(/\s+/g, " ").trim();
 
   const emailM = flat.match(/[\w.+-]+@[\w.-]+\.\w{2,}/);
   if (emailM) out.email = emailM[0]!.toLowerCase();
+  else {
+    const recuperado = recuperarEmailOcr(lines);
+    if (recuperado) {
+      out.email = recuperado;
+      avisos.push("E-mail reconstruído de leitura por OCR (o \"@\" não foi reconhecido): confira.");
+    }
+  }
 
   const compRotulo = flat.match(/(?:Complemento|Compl\.?)\s*[:\s]+([^,\n]{2,50})/i);
   if (compRotulo && !isComprovanteNoiseValue(compRotulo[1])) {
@@ -1537,6 +1632,53 @@ export type CrlvParseResult = {
   avisos: string[];
 };
 
+const CORES_CRLV = [
+  "BRANCA", "PRATA", "PRETA", "CINZA", "VERMELHA", "AZUL", "VERDE", "AMARELA", "BEGE", "MARROM",
+  "DOURADA", "LARANJA", "VINHO", "ROSA", "FANTASIA", "CREME", "GRENA", "ROXA", "OURO",
+];
+
+/**
+ * CRLV-e (PDF do SENATRAN): o texto extraído traz primeiro todos os rótulos e depois só os valores,
+ * muitas vezes grudados (placa + exercício, ano fabricação + ano modelo, placa anterior/UF + chassi,
+ * cor + combustível, local + data). Cada valor tem formato próprio, então é reconhecido pelo formato.
+ */
+function parseCrlvLayoutSenatran(lines: string[]): Partial<CrlvParseResult> {
+  const out: Partial<CrlvParseResult> = {};
+  const reCor = new RegExp(`^(${CORES_CRLV.join("|")})(?=GASOLINA|ALCOOL|ÁLCOOL|ETANOL|DIESEL|ELETRIC|FLEX|GNV|GAS|HIBRID)`);
+  const reDocumento = /^(?:\d{3}\.\d{3}\.\d{3}-\d{2}|\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})$/;
+
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i]!.trim();
+    let m: RegExpMatchArray | null;
+
+    if (!out.renavam && /^\d{9,11}$/.test(l)) out.renavam = l;
+
+    if (!out.anoModelo && (m = l.match(/^((?:19|20)\d{2})((?:19|20)\d{2})$/))) {
+      out.anoModelo = `${m[1]}/${m[2]}`;
+    }
+
+    // "FHG0173/SP9BFZF54P7D8410396": placa anterior / UF + chassi (17 caracteres no fim).
+    if (!out.chassi && (m = l.match(/^[A-Z0-9*]{3,8}\/[A-Z*]{2}([A-HJ-NPR-Z0-9]{17})$/))) {
+      out.chassi = m[1]!;
+    }
+
+    if (!out.cor && (m = l.match(reCor))) out.cor = m[1]!;
+
+    if (!out.proprietarioNome && reDocumento.test(l) && i > 0) {
+      const anterior = lines[i - 1]!.trim();
+      if (/^[A-ZÀ-Ú][A-ZÀ-Ú\s'.&-]{4,80}$/.test(anterior) && !isPlacaValida(anterior)) {
+        out.proprietarioNome = anterior.replace(/\s+/g, " ");
+      }
+    }
+
+    // "TUBARAO SC26/06/2026": local + data de emissão.
+    if (!out.ufRegistro && (m = l.match(/^[A-ZÀ-Ú][A-ZÀ-Ú\s]*?\s?([A-Z]{2})\d{2}\/\d{2}\/\d{4}$/)) && UF_SIGLAS.has(m[1]!)) {
+      out.ufRegistro = m[1]!;
+    }
+  }
+  return out;
+}
+
 export function parseCrlvText(text: string): CrlvParseResult {
   const avisos: string[] = [];
   if (!text || text.length < 40) {
@@ -1549,6 +1691,11 @@ export function parseCrlvText(text: string): CrlvParseResult {
   const raw = lines.join("\n");
 
   Object.assign(out, parseCrlvColumnLayout(lines));
+
+  const senatran = parseCrlvLayoutSenatran(lines);
+  for (const [k, v] of Object.entries(senatran)) {
+    if (v && !(out as Record<string, unknown>)[k]) (out as Record<string, unknown>)[k] = v;
+  }
 
   let m: RegExpMatchArray | null = null;
   if (!out.chassi) {
@@ -1752,6 +1899,19 @@ export async function lerDocumentoUpload(input: {
     case "crlv": {
       const { text, avisos: extAvisos } = await extrairTextoCrlv(buf, input.nomeArquivo);
       const campos = parseCrlvText(text);
+      // Foto/print de CRLV muitas vezes sai ilegível no OCR; o nome do arquivo costuma trazer a placa
+      // (ex.: CRLVE_QJB0I83_2022.jpg). Só serve de apoio quando a leitura não achou a placa.
+      if (!campos.placa) {
+        const tok = path
+          .basename(input.nomeArquivo)
+          .toUpperCase()
+          .match(/(?<![A-Z0-9])[A-Z]{3}\d[A-Z0-9]\d{2}(?![A-Z0-9])/)?.[0];
+        if (tok && isPlacaValida(tok)) {
+          campos.placa = formatPlacaHyphen(tok);
+          campos.avisos = campos.avisos.filter((a) => !/Placa ou chassi não encontrados/.test(a));
+          campos.avisos.push("Placa não lida no documento: usada a placa do nome do arquivo. Confira.");
+        }
+      }
       return {
         tipo: input.tipo,
         campos,

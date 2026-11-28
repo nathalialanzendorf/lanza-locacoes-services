@@ -79,7 +79,7 @@ export const COMPROVANTE = {
     "CENTRO",
     "88010-400 - FLORIANOPOLIS - SC",
     "Telefone: (48) 99999-1234",
-    "E-mail: joao.pereira@exemplo.com.br",
+    "E-mail: joao.pereira@gmail.com",
   ],
   esperado: {
     titular: "JOAO CARLOS PEREIRA DOS SANTOS",
@@ -93,6 +93,6 @@ export const COMPROVANTE = {
       uf: "SC",
     },
     telefone: "(48) 99999-1234",
-    email: "joao.pereira@exemplo.com.br",
+    email: "joao.pereira@gmail.com",
   },
 };

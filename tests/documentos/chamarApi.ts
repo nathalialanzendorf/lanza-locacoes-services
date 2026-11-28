@@ -15,8 +15,6 @@ const base = (process.argv[2] ?? process.env.LANZA_API_URL ?? "http://127.0.0.1:
 
 type Caso = { doc: string; tipo: string; formato: string; arquivo: string; conteudo: Buffer; esperado: unknown };
 
-const { email: _email, ...comprovanteSemEmail } = COMPROVANTE.esperado;
-
 async function casos(): Promise<Caso[]> {
   const docs = [
     { doc: "CNH", tipo: "cnh", linhas: CNH.linhas, esperado: CNH.esperado, ocr: CNH.esperado },
@@ -26,7 +24,7 @@ async function casos(): Promise<Caso[]> {
       tipo: "comprovante-residencia",
       linhas: COMPROVANTE.linhas,
       esperado: COMPROVANTE.esperado,
-      ocr: comprovanteSemEmail,
+      ocr: COMPROVANTE.esperado,
     },
   ];
   const out: Caso[] = [];
