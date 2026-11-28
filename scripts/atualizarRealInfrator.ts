@@ -14,6 +14,7 @@
  * Uso, a partir de lanza-locacoes-services:
  *   npx tsx scripts/atualizarRealInfrator.ts [--placa PLACA] [--dry-run]
  *   npx tsx scripts/atualizarRealInfrator.ts --planilha "CAMINHO.xlsx"   (outro arquivo)
+ *   npx tsx scripts/atualizarRealInfrator.ts --placa PLACA --so-prazo [--dry-run]   (sem login: só prazo vencido)
  *
  * Padrão: G:\My Drive\Lanza Locações\Multas por placa - resumo.xlsx
  */
@@ -25,7 +26,8 @@ import path from "node:path";
 import ExcelJS from "exceljs";
 import WebSocket from "ws";
 
-import { parseTituloVeiculo } from "../src/lib/principalCondutorPeriodo.js";
+import { nomeProprio, parseTituloVeiculo } from "../src/lib/principalCondutorPeriodo.js";
+import { montarMensagemMulta, SEM_INDICACAO } from "./lib/mensagemMultaWhatsapp.js";
 
 const PORT = 9333;
 // Conta 1 entra sozinha com o certificado A1. Use --manual para pedir login manual também.
@@ -57,6 +59,12 @@ type Linha = {
   renavam: string;
   marca: string;
   cliente: string;
+  descricao: string;
+  dataOcorrencia: string;
+  local: string;
+  valor: string;
+  prazoIndicacao: string;
+  indicacao: string;
   realAntes: string;
   situacaoAntes: string;
 };
@@ -203,6 +211,12 @@ async function lerLinhas(arquivo: string): Promise<Linha[]> {
         renavam: veiculo.renavam,
         marca: veiculo.marca,
         cliente: textoCelula(row.getCell(6).value),
+        descricao: textoCelula(row.getCell(2).value),
+        dataOcorrencia: textoCelula(row.getCell(3).value),
+        local: textoCelula(row.getCell(4).value),
+        valor: textoCelula(row.getCell(5).value),
+        prazoIndicacao: textoCelula(row.getCell(9).value),
+        indicacao: textoCelula(row.getCell(10).value),
         realAntes: textoCelula(row.getCell(11).value),
         situacaoAntes: textoCelula(row.getCell(12).value),
       });
@@ -787,13 +801,11 @@ async function consultarContas(
   gravar: boolean,
 ): Promise<{ lidos: Map<string, Infracao>; fora: string[] }> {
   const lidos = new Map<string, Infracao>();
-  let pendentes = [...veiculos.keys()];
+  // Cada conta lê todas as placas da planilha: a placa pode estar em qualquer conta.
+  const todas = [...veiculos.keys()];
+  const achadas = new Set<string>();
   let conta = 1;
-  while (pendentes.length) {
-    if (conta > MAX_CONTAS) {
-      console.log(`Limite de ${MAX_CONTAS} contas da frota atingido. Sem mais contas para tentar.`);
-      break;
-    }
+  while (conta <= MAX_CONTAS) {
     console.log(`Conta ${conta}: limpando a sessão antes do login…`);
     await encerrarSessaoSenatran();
     const usarCert = CERT_MODO && conta === 1;
@@ -811,15 +823,12 @@ async function consultarContas(
     }
 
     let novos = 0;
-    const ainda: string[] = [];
-    for (const placa of pendentes) {
+    for (const placa of todas) {
       const v = veiculos.get(placa)!;
       const r = await lerVeiculo(placa, v.autos);
-      if (!r.achou) {
-        ainda.push(placa);
-        continue;
-      }
+      if (!r.achou) continue;
       novos++;
+      achadas.add(placa);
       for (const [auto, leitura] of r.lidos) {
         const info: Infracao = {
           placa,
@@ -845,20 +854,19 @@ async function consultarContas(
     gravarCache(lidos);
     console.log(`Conta ${conta}: ${novos} veículo(s) lido(s).`);
     if (gravar) gravarParcial(linhas, lidos, arquivo);
-    pendentes = ainda;
-    if (novos === 0) {
-      console.log("Esta conta não tem veículos pendentes.");
-      break;
-    }
     conta++;
   }
+  if (conta > MAX_CONTAS) {
+    console.log(`Limite de ${MAX_CONTAS} contas da frota atingido.`);
+  }
+  const fora = todas.filter((p) => !achadas.has(p));
   console.log("Encerrando a sessão do SENATRAN…");
   try {
     await encerrarSessaoSenatran();
   } catch (e) {
     console.error(e instanceof Error ? e.message : String(e));
   }
-  return { lidos, fora: pendentes };
+  return { lidos, fora };
 }
 
 // Junta com o cache existente: cada execução lê uma conta e não apaga as
@@ -956,12 +964,108 @@ function gravarPlanilha(arquivo: string, atualizacoes: Atualizacao[]): void {
   }
 }
 
+/**
+ * Modo --so-prazo (sem login): linhas com "Indicação" = "Não" e prazo já vencido.
+ * Sem indicação com prazo vencido não há o que indicar, então vira "Prazo expirado".
+ * Linhas com "Indicação" vazia ou prazo ainda aberto ficam para a leitura no portal.
+ */
+function atualizacoesPorPrazoVencido(linhas: Linha[], indicacaoVaziaComoNao = false): Atualizacao[] {
+  const out: Atualizacao[] = [];
+  for (const linha of linhas) {
+    if (linha.realAntes) continue;
+    const naoIndicado = linha.indicacao === "Não" || (indicacaoVaziaComoNao && linha.indicacao === "");
+    if (!naoIndicado) continue;
+    const m = linha.prazoIndicacao.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+    if (!m) continue;
+    const situacao = situacaoSemIndicacao(`${m[1]}/${m[2]}/${m[3]}`);
+    if (!situacao.startsWith("Prazo expirado")) continue;
+    if (linha.situacaoAntes === situacao) continue;
+    out.push({
+      sheet: linha.sheet,
+      row: linha.row,
+      placa: linha.placa,
+      auto: linha.auto,
+      cliente: linha.cliente,
+      realInfrator: "Sem indicação",
+      situacao,
+      realAntes: linha.realAntes,
+      situacaoAntes: linha.situacaoAntes,
+    });
+  }
+  return out;
+}
+
 function imprimir(atualizacoes: Atualizacao[]): void {
   for (const u of atualizacoes) {
     console.log(`${u.sheet} | ${u.placa} | ${u.auto} | ${u.cliente}`);
     console.log(`  Real infrator: ${u.realAntes || "—"} -> ${u.realInfrator}`);
     console.log(`  Situação: ${u.situacaoAntes || "—"} -> ${u.situacao ?? "(sem mudança)"}`);
   }
+}
+
+const PASTA_DETRAN = path.resolve("relatorios/_tmp/detran");
+const ARQ_MENSAGENS = path.resolve("relatorios/_tmp/mensagens-multas.txt");
+
+/** Procura o auto dentro do JSON do DETRAN (formato varia, então percorre tudo). */
+function acharPorAuto(o: unknown, auto: string): Record<string, unknown> | null {
+  if (Array.isArray(o)) {
+    for (const x of o) {
+      const r = acharPorAuto(x, auto);
+      if (r) return r;
+    }
+    return null;
+  }
+  if (o && typeof o === "object") {
+    const obj = o as Record<string, unknown>;
+    if (obj.numeroAuto === auto) return obj;
+    for (const v of Object.values(obj)) {
+      const r = acharPorAuto(v, auto);
+      if (r) return r;
+    }
+  }
+  return null;
+}
+
+/** Data e hora da autuação no cache do DETRAN, se a placa já foi lida lá. */
+function dataHoraDetran(placa: string, auto: string): string | null {
+  const arq = path.join(PASTA_DETRAN, `${placa}.json`);
+  if (!fs.existsSync(arq)) return null;
+  try {
+    const achado = acharPorAuto(JSON.parse(fs.readFileSync(arq, "utf8")), auto);
+    return typeof achado?.dataHoraAutuacao === "string" ? achado.dataHoraAutuacao : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Monta a mensagem de WhatsApp de cada multa lida, mostra e salva em relatorios/_tmp. */
+function gerarMensagens(linhas: Linha[], lidos: Map<string, Infracao>, veiculos: Map<string, Veiculo>): void {
+  const blocos: string[] = [];
+  for (const linha of linhas) {
+    const info = lidos.get(linha.auto);
+    if (!info) continue;
+    blocos.push(
+      montarMensagemMulta({
+        placa: linha.placa,
+        marcaModelo: veiculos.get(linha.placa)?.marca ?? linha.marca,
+        parceiro: linha.sheet,
+        auto: linha.auto,
+        descricao: linha.descricao,
+        dataOcorrencia: linha.dataOcorrencia,
+        dataHoraDetran: dataHoraDetran(linha.placa, linha.auto),
+        local: linha.local,
+        valor: linha.valor,
+        realInfrator: info.realInfrator === SEM_INDICACAO ? SEM_INDICACAO : nomeProprio(info.realInfrator),
+        situacao: info.situacao,
+        limiteIndicacao: linha.prazoIndicacao || null,
+      }),
+    );
+  }
+  if (blocos.length === 0) return;
+  const texto = blocos.join("\n\n") + "\n";
+  fs.mkdirSync(path.dirname(ARQ_MENSAGENS), { recursive: true });
+  fs.writeFileSync(ARQ_MENSAGENS, texto, "utf8");
+  console.log(`\n--- Mensagens para o WhatsApp (salvas em ${ARQ_MENSAGENS}) ---\n\n${texto}`);
 }
 
 async function main(): Promise<void> {
@@ -980,6 +1084,26 @@ async function main(): Promise<void> {
   if (placaFiltro) linhas = linhas.filter((l) => l.placa === placaFiltro);
   const veiculos = agruparVeiculos(linhas);
   if (veiculos.size === 0) throw new Error("Nenhuma multa na planilha.");
+
+  if (args.includes("--so-prazo")) {
+    // Sem login: só atualiza o que o próprio prazo da planilha já decide.
+    const atualizacoes = atualizacoesPorPrazoVencido(
+      linhas.filter((l) => veiculos.has(l.placa)),
+      args.includes("--indicacao-vazia-como-nao"),
+    );
+    imprimir(atualizacoes);
+    if (atualizacoes.length === 0) {
+      console.log("Nenhuma linha com prazo vencido e sem indicação para atualizar.");
+      return;
+    }
+    if (dryRun) {
+      console.log("\n(DRY-RUN — nada gravado. Rode sem --dry-run para aplicar.)");
+      return;
+    }
+    gravarPlanilha(arquivo, atualizacoes);
+    console.log(`Gravado: ${arquivo}`);
+    return;
+  }
   console.log(`Multas na planilha: ${linhas.length} em ${veiculos.size} veículo(s).`);
 
   const lido = await consultarContas(veiculos, linhas, arquivo, !dryRun);
@@ -990,6 +1114,7 @@ async function main(): Promise<void> {
     console.log(`Ainda sem leitura (entre de novo com o possuidor): ${lido.fora.join(", ")}`);
   }
 
+  gerarMensagens(linhas, lidos, veiculos);
   const atualizacoes = montarAtualizacoes(linhas, lidos);
   imprimir(atualizacoes);
   if (atualizacoes.length === 0) {
