@@ -390,10 +390,18 @@ function comprovanteParseOk(parsed: ComprovanteParseResult): boolean {
   return true;
 }
 
+/**
+ * O pdf.js embutido no `pdf-parse` falha com "bad XRef entry" em vários PDFs válidos quando recebe
+ * um `Buffer` do Node (pool interno / byteOffset). Com um `Uint8Array` próprio a leitura funciona.
+ */
+function pdfParseUint8(buffer: Buffer) {
+  return pdfParse(new Uint8Array(buffer) as unknown as Buffer);
+}
+
 async function textoPdf(buffer: Buffer, avisoOcr: string): Promise<{ text: string; avisos: string[] }> {
   const avisos: string[] = [];
   try {
-    const data = await pdfParse(buffer);
+    const data = await pdfParseUint8(buffer);
     const text = (data.text || "").trim();
     if (text.length < 30) {
       avisos.push(avisoOcr);
@@ -502,7 +510,7 @@ export async function extrairTextoDocumento(
 
   if (ext === ".pdf") {
     try {
-      const data = await pdfParse(buffer);
+      const data = await pdfParseUint8(buffer);
       const text = (data.text || "").trim();
       if (text.length < 30) {
         avisos.push(

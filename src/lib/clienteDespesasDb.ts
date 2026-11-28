@@ -1,4 +1,3 @@
-import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 
@@ -47,8 +46,6 @@ export const DB_CLIENTE_DESPESAS = path.join(
   "database",
   "cliente-despesas.json",
 );
-const DB_INFRACOES_LEGACY = path.join(REPO_ROOT, "database", "infracoes.json");
-const DB_MULTAS_LEGACY = path.join(REPO_ROOT, "database", "multas.json");
 
 /**
  * Categorias cujo condutor é inferido pelo contrato ativo na data
@@ -347,42 +344,7 @@ function normalizeRawDb(raw: Record<string, unknown>): ClienteDespesasDb {
   };
 }
 
-function migrateLegacyFile(from: string, remove: string): void {
-  if (fs.existsSync(DB_CLIENTE_DESPESAS) || !fs.existsSync(from)) return;
-  const raw = JSON.parse(fs.readFileSync(from, "utf8")) as Record<string, unknown>;
-  saveClienteDespesasDb(normalizeRawDb(raw));
-  fs.unlinkSync(remove);
-}
-
-function isNewInfracoesDbFormat(raw: Record<string, unknown>): boolean {
-  const schema = raw.schemaInfracao as Record<string, string> | undefined;
-  if (schema?.numeroAuto?.toLowerCase().includes("chave natural")) return true;
-  const list = (raw.infracoes ?? []) as Record<string, unknown>[];
-  if (list.length === 0) return !!schema?.numeroAuto;
-  const first = list[0];
-  return !first?.categoria && !!first?.numeroAuto;
-}
-
-function migrateLegacyIfNeeded(): void {
-  if (!fs.existsSync(DB_CLIENTE_DESPESAS)) {
-    if (fs.existsSync(DB_INFRACOES_LEGACY)) {
-      const raw = JSON.parse(fs.readFileSync(DB_INFRACOES_LEGACY, "utf8")) as Record<
-        string,
-        unknown
-      >;
-      if (!isNewInfracoesDbFormat(raw)) {
-        migrateLegacyFile(DB_INFRACOES_LEGACY, DB_INFRACOES_LEGACY);
-        return;
-      }
-    }
-    if (fs.existsSync(DB_MULTAS_LEGACY)) {
-      migrateLegacyFile(DB_MULTAS_LEGACY, DB_MULTAS_LEGACY);
-    }
-  }
-}
-
 export function loadClienteDespesasDb(): ClienteDespesasDb {
-  migrateLegacyIfNeeded();
   if (!jsonDocumentExists(DB_CLIENTE_DESPESAS)) {
     return {
       descricao: DEFAULT_DESCRICAO,

@@ -5,6 +5,7 @@ import type { DbBackend, JsonDocumentAdapter } from "./types.js";
 import { FileJsonDocumentAdapter } from "./file.js";
 import { PostgresJsonDocumentAdapter } from "./postgres.js";
 import { DualJsonDocumentAdapter } from "./dual.js";
+import { UnconfiguredJsonDocumentAdapter } from "./unconfigured.js";
 
 let cachedBackend: DbBackend | null = null;
 let cachedAdapter: JsonDocumentAdapter | null = null;
@@ -34,7 +35,7 @@ function resolveDbBackend(): DbBackend {
   return "file";
 }
 
-/** Backend ativo: `file` (padrão), `postgres` ou `dual`. */
+/** Backend ativo: `postgres`, `dual` ou `file` (sem Postgres configurado ou pedido explícito). */
 export function getDbBackend(): DbBackend {
   // Vercel/Lambda: não cachear — env pode mudar entre deploys e instâncias quentes
   // podem ter resolvido "file" antes das variáveis Postgres estarem activas.
@@ -51,7 +52,9 @@ export function createJsonDocumentAdapter(backend: DbBackend = getDbBackend()): 
     case "dual":
       return new DualJsonDocumentAdapter();
     default:
-      return new FileJsonDocumentAdapter();
+      return env("LANZA_DB_BACKEND") === "file"
+        ? new FileJsonDocumentAdapter()
+        : new UnconfiguredJsonDocumentAdapter();
   }
 }
 
@@ -78,3 +81,4 @@ export type { DbBackend, JsonDocumentAdapter, SaveJsonDocumentOptions } from "./
 export { FileJsonDocumentAdapter } from "./file.js";
 export { PostgresJsonDocumentAdapter } from "./postgres.js";
 export { DualJsonDocumentAdapter } from "./dual.js";
+export { PostgresNaoConfiguradoError, UnconfiguredJsonDocumentAdapter } from "./unconfigured.js";

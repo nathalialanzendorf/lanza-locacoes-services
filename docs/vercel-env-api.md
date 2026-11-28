@@ -201,7 +201,6 @@ psql "host=$RDSHOST port=5432 dbname=postgres user=postgres sslmode=require \
 aws configure                               # ou aws sso login
 .\scripts\postgres-psql.ps1                 # psql interactivo
 npm run lanza -- postgres check             # mesmo token via @aws-sdk/rds-signer
-npm run lanza -- postgres sync-all
 ```
 
 ### Opção B — senha estática
@@ -209,7 +208,6 @@ npm run lanza -- postgres sync-all
 ```powershell
 .\scripts\set-postgres-user-env.ps1 -PromptPassword
 npm run lanza -- postgres check
-npm run lanza -- postgres sync-all
 ```
 
 ## URLs da aplicação

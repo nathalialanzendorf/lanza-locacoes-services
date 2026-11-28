@@ -50,16 +50,8 @@ export function registerAdminRoutes(routes: RouteDef[]): void {
           return;
         }
 
-        const body = await readJsonBody<{
-          importJson?: boolean;
-          dryRun?: boolean;
-          stores?: string[];
-        }>(ctx.req);
-        const result = await migrateDb.executarMigracaoDb({
-          importJson: body.importJson,
-          dryRun: body.dryRun,
-          stores: body.stores,
-        });
+        const body = await readJsonBody<{ dryRun?: boolean }>(ctx.req);
+        const result = await migrateDb.executarMigracaoDb({ dryRun: body.dryRun });
         json(ctx.res, 200, result);
       } catch (err) {
         handleServiceError(ctx, err);

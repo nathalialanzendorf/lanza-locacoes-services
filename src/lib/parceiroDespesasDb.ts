@@ -1,4 +1,3 @@
-import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 
@@ -12,7 +11,6 @@ export const DB_PARCEIRO_DESPESAS = path.join(
   "database",
   "parceiro-despesas.json",
 );
-const DB_DESPESAS_LEGACY = path.join(REPO_ROOT, "database", "despesas.json");
 
 export type ParceiroDespesaRegistro = {
   id: string;
@@ -137,18 +135,7 @@ function normalizeRawDb(raw: Record<string, unknown>): ParceiroDespesasDb {
   };
 }
 
-function migrateLegacyDespesasIfNeeded(): void {
-  if (fs.existsSync(DB_PARCEIRO_DESPESAS) || !fs.existsSync(DB_DESPESAS_LEGACY)) return;
-  const raw = JSON.parse(fs.readFileSync(DB_DESPESAS_LEGACY, "utf8")) as Record<
-    string,
-    unknown
-  >;
-  saveParceiroDespesasDb(normalizeRawDb(raw));
-  fs.unlinkSync(DB_DESPESAS_LEGACY);
-}
-
 export function loadParceiroDespesasDb(): ParceiroDespesasDb {
-  migrateLegacyDespesasIfNeeded();
   if (!jsonDocumentExists(DB_PARCEIRO_DESPESAS)) {
     return {
       descricao: DEFAULT_DESCRICAO,

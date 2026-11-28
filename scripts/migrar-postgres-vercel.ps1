@@ -1,22 +1,19 @@
-# Espelha database/*.json no PostgreSQL de produção via API Vercel (sem Postgres local).
+# Aplica as migrações de schema (tabelas lanza.*) no PostgreSQL de produção via API Vercel
+# (sem Postgres local).
 #
 # Pré-requisitos:
 #   1. LANZA_MIGRATE_SECRET definido no projeto Vercel lanza-locacoes-services (Production)
 #   2. Redeploy da API após gravar o secret
-#   3. database/*.json commitados e deployados (ou stores já no deploy actual)
 #
 # Uso:
 #   .\scripts\migrar-postgres-vercel.ps1 -Secret "seu-secret"
 #   .\scripts\migrar-postgres-vercel.ps1 -Secret "seu-secret" -DryRun
-#   .\scripts\migrar-postgres-vercel.ps1 -Secret "seu-secret" -Stores @("veiculos.json","clientes.json")
 
 param(
   [Parameter(Mandatory = $true)]
   [string]$Secret,
   [string]$ApiBase = "https://api.lanzalocacoes.vercel.app",
-  [string[]]$Stores = @(),
-  [switch]$DryRun,
-  [switch]$SchemaOnly
+  [switch]$DryRun
 )
 
 $ErrorActionPreference = "Stop"
@@ -30,8 +27,6 @@ if ($status.stores -and $status.stores.Count -gt 0) {
 
 $body = @{}
 if ($DryRun) { $body.dryRun = $true }
-if ($SchemaOnly) { $body.importJson = $false }
-if ($Stores.Count -gt 0) { $body.stores = $Stores }
 
 $json = if ($body.Count -gt 0) { $body | ConvertTo-Json -Compress } else { "{}" }
 

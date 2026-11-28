@@ -49,14 +49,7 @@ export {
 
 // Migration
 export { SchemaMigrator, runSchemaMigration } from "./migration/SchemaMigrator.js";
-export { JsonImporter, importJsonStores, type ImportResult } from "./migration/JsonImporter.js";
 export { migratePostgres, type MigrateOptions } from "./migration/migrate.js";
-export {
-  JsonToRelationalImporter,
-  importJsonToRelational,
-  type RelationalImportOptions,
-  type RelationalImportResult,
-} from "./migration/JsonToRelationalImporter.js";
 
 export {
   queryResumoCountsFromSql,
@@ -65,7 +58,6 @@ export {
   assertRelationalStore,
   skipJsonStoresWrite,
   warmupPgPool,
-  exportJsonBackup,
   loadParceirosFromSql,
   loadVinculosFromSql,
   saveParceirosToSql,
@@ -146,6 +138,7 @@ export {
 } from "./repositories/index.js";
 
 export { ReadOnlyBackendError } from "./util/readOnlyBackendError.js";
+export { PostgresNaoConfiguradoError } from "./adapters/unconfigured.js";
 
 // Document store (file | postgres | dual)
 export {

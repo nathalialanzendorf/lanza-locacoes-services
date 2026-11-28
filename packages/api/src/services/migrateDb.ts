@@ -1,7 +1,6 @@
 import {
   createVercelPostgresPool,
   getDefaultPostgresPool,
-  importJsonToRelational,
   runSchemaMigration,
   setVercelPostgresPool,
 } from "@lanza/db";
@@ -100,62 +99,22 @@ export async function obterDbAdminStatus(): Promise<DbAdminStatus> {
   }
 }
 
-/** Converte nome de store JSON (ex. analise-cadastro) para importador relacional. */
-function mapStoreFilter(stores?: string[]): string[] | undefined {
-  if (!stores?.length) return undefined;
-  const map: Record<string, string> = {
-    "analise-cadastro": "triagens",
-    "cliente-analise": "cliente_analise",
-    "parceiro-veiculo": "parceiro_veiculo",
-    "cliente-despesas": "cliente_despesas",
-    "parceiro-despesas": "parceiro_despesas",
-  };
-  return stores.map((s) => map[s] ?? s.replace(/-/g, "_"));
-}
-
-export async function executarMigracaoDb(opts: {
-  importJson?: boolean;
-  dryRun?: boolean;
-  stores?: string[];
-}): Promise<{
+/** Aplica as migrações de schema (lanza.*) no Postgres de produção. */
+export async function executarMigracaoDb(opts: { dryRun?: boolean }): Promise<{
   dryRun: boolean;
-  importJson: boolean;
-  imported: string[];
-  skipped: string[];
   stores: string[];
 }> {
   assertVercelRuntime();
   ensureVercelPool();
 
-  const importJson = opts.importJson !== false;
   const dryRun = opts.dryRun === true;
-  const relationalStores = mapStoreFilter(opts.stores);
+  await runSchemaMigration(dryRun);
+  if (dryRun) return { dryRun: true, stores: [] };
 
-  if (dryRun) {
-    await runSchemaMigration(true);
-    const preview = importJson
-      ? await importJsonToRelational({ dryRun: true, stores: relationalStores })
-      : { imported: [] as string[], skipped: [] as string[] };
-    return {
-      dryRun: true,
-      importJson,
-      imported: preview.imported,
-      skipped: preview.skipped,
-      stores: [],
-    };
-  }
-
-  await runSchemaMigration(false);
-  const { imported, skipped } = importJson
-    ? await importJsonToRelational({ dryRun: false, stores: relationalStores })
-    : { imported: [] as string[], skipped: [] as string[] };
   const n = await countRelationalRows();
 
   return {
     dryRun: false,
-    importJson,
-    imported,
-    skipped,
     stores:
       n > 0
         ? [

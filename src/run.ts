@@ -59,7 +59,7 @@ Comandos:
   renegociar-debitos <entrada.json> [--execute]
   relatorio-analise-cadastro --cpf CPF --nome "NOME" --nascimento DD/MM/AAAA --base-legal "TEXTO" [--bnmp|--pf|--tjsc] [--aprovar|--reprovar] [--cliente id|cpf] [--timeout-min N] [--sem-browser] [--out] [--json]  (antecedentes/processos em Chrome real; exige base legal LGPD; grava em lanza.triagens e espelha no cliente)
   relatorio-analise-cadastro --listar [--cpf CPF] [--com-alerta] [--json]  (histórico de análises de cadastro gravadas)
-  postgres check [--json] | postgres migrate [--import-json] [--dry-run]  (RDS PostgreSQL — ver postgres --help)
+  postgres check [--json] | postgres migrate [--dry-run]  (RDS PostgreSQL — ver postgres --help)
 `);
     process.exit(cmd ? 0 : 1);
   }
@@ -233,9 +233,6 @@ Comandos:
       break;
     case "postgres":
       await (await import("./cli/postgres.js")).main(rest);
-      break;
-    case "auditar-ativo-stores":
-      process.exit(await (await import("./cli/auditarAtivoStores.js")).auditarAtivoStores());
       break;
     default:
       console.error("Comando desconhecido:", cmd);

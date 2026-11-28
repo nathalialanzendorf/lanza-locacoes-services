@@ -5,7 +5,6 @@ export {
   skipJsonStoresWrite,
   warmupPgPool,
 } from "./relationalConfig.js";
-export { exportJsonBackup } from "./jsonExport.js";
 export {
   loadParceirosFromSql,
   loadVinculosFromSql,

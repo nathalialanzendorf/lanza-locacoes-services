@@ -8,7 +8,7 @@ import {
   pgSslOptions,
   resolvePgPassword,
 } from "../lib/postgres/index.js";
-import { importJsonStores, runSchemaMigration, PG_CONNECTION_TIMEOUT_MS } from "@lanza/db";
+import { PG_CONNECTION_TIMEOUT_MS } from "@lanza/db";
 import { PgAuthError } from "@lanza/db";
 
 const HELP = `postgres — conexão PostgreSQL (RDS AWS)
@@ -17,21 +17,18 @@ Subcomandos:
   check [--json]              Testa conexão (SELECT version(), current_database())
   set-password <senha>        Define senha do PGUSER (via IAM: AWS CLI ou token no PGPASSWORD)
   set-password <senha> --from-env  Usa PGPASSWORD actual como token IAM (copiado do console AWS)
-  migrate [--import-json] [--dry-run]
-                              Cria schema lanza.json_stores; opcionalmente importa database/*.json
-  sync-store <ficheiro.json>  Espelha um ficheiro database/*.json no PostgreSQL (ex.: contratos.json)
-  sync-all                    Espelha todos os database/*.json importáveis no PostgreSQL
+  migrate [--dry-run]         Aplica as migrações de schema (tabelas lanza.*)
 
 Alternativa via pacote @lanza/db:
   npm run db:check
-  npm run db:migrate -- --import-json
+  npm run db:migrate
 
 Variáveis (persistentes do utilizador — ver .\\scripts\\set-postgres-user-env.ps1):
   PGHOST, PGPORT, PGDATABASE, PGUSER, PGSSLMODE
   PGPASSWORD                  (recomendado local — senha RDS)
   AWS_REGION, AWS_ROLE_ARN      (IAM na Vercel; localmente use PGPASSWORD)
   DATABASE_URL                (alternativa única às PG*)
-  LANZA_DB_BACKEND            file (padrão) | dual | postgres — backend dos *Db.ts
+  LANZA_DB_BACKEND            postgres — backend dos *Db.ts
 
 Autenticação local:
   AWS_ROLE_ARN (Vercel OIDC) só funciona na Vercel.
@@ -123,34 +120,9 @@ export async function main(args: string[]): Promise<void> {
         break;
       }
       case "migrate": {
-        const importJson = hasFlag(args, "--import-json");
         const dryRun = hasFlag(args, "--dry-run");
-        await migratePostgres({ importJson, dryRun });
+        await migratePostgres({ dryRun });
         if (!dryRun) console.log("Migração concluída.");
-        break;
-      }
-      case "sync-store": {
-        const file = args[1]?.trim();
-        if (!file) {
-          console.error("Informe o ficheiro: postgres sync-store contratos.json");
-          process.exit(1);
-        }
-        await runSchemaMigration(false);
-        const { imported, skipped } = await importJsonStores(false, [file]);
-        if (skipped.length) {
-          console.error(`Ficheiro não encontrado: ${skipped.join(", ")}`);
-          process.exit(1);
-        }
-        console.log(`OK — espelhado no PostgreSQL: ${imported.join(", ")}`);
-        break;
-      }
-      case "sync-all": {
-        await runSchemaMigration(false);
-        const { imported, skipped } = await importJsonStores(false);
-        console.log(`OK — espelhados no PostgreSQL: ${imported.join(", ")}`);
-        if (skipped.length) {
-          console.log(`Ignorados (ficheiro ausente): ${skipped.join(", ")}`);
-        }
         break;
       }
       default:

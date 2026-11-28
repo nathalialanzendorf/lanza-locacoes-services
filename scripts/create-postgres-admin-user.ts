@@ -154,7 +154,7 @@ async function main(): Promise<void> {
 
   if (!opts.skipMigrate) {
     console.log("A aplicar migração do schema (lanza.users)...");
-    await migratePostgres({ importJson: false });
+    await migratePostgres();
   }
 
   const existing = await findUserByEmail(opts.email);

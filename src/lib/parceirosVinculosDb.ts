@@ -10,6 +10,7 @@ import {
   loadJsonDocumentForApi,
   loadParceirosFromSql,
   loadVinculosFromSql,
+  PostgresNaoConfiguradoError,
   useRelationalStore,
 } from "@lanza/db";
 
@@ -33,7 +34,8 @@ export function loadParceirosEVinculos(): ParceirosEVinculos {
     const vinculos =
       loadJsonDocument<{ vinculos?: VinculoVeiculoParceiro[] }>(DB_VINCULOS).vinculos ?? [];
     return { parceiros, vinculos };
-  } catch {
+  } catch (e) {
+    if (e instanceof PostgresNaoConfiguradoError) throw e;
     return { parceiros: [], vinculos: [] };
   }
 }

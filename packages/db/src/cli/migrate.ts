@@ -6,10 +6,9 @@ function hasFlag(args: string[], flag: string): boolean {
 }
 
 async function main(): Promise<void> {
-  const importJson = hasFlag(process.argv, "--import-json");
   const dryRun = hasFlag(process.argv, "--dry-run");
 
-  await migratePostgres({ importJson, dryRun });
+  await migratePostgres({ dryRun });
   if (!dryRun) console.log("Migração concluída.");
 }
 
