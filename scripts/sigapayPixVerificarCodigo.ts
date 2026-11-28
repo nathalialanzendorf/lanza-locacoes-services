@@ -11,6 +11,9 @@
  * Sem essa variável, o envio é pulado.
  */
 import readline from "node:readline/promises";
+import { writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { stdin as input, stdout as output } from "node:process";
 
 import {
@@ -29,6 +32,17 @@ if (args.includes("-h") || args.includes("--help")) {
 Pede o código SMS, verifica o id de ${ESTADO_FILE} e guarda o token.
 Para enviar com o token depois: SIGAPAY_PIX_AVISOS_PATH=/rota`);
   process.exit(0);
+}
+
+/** Acha o primeiro array de itens no corpo (aceita data/itens/avisos/etc.). */
+function pickItens(raw: unknown): unknown[] {
+  if (Array.isArray(raw)) return raw;
+  if (raw && typeof raw === "object") {
+    for (const v of Object.values(raw as Record<string, unknown>)) {
+      if (Array.isArray(v)) return v;
+    }
+  }
+  return [];
 }
 
 /** Procura campos com nome de token e valor string. Devolve o caminho e o valor. */
@@ -102,6 +116,17 @@ async function main(): Promise<void> {
   });
 
   console.log("\nVerificação OK.");
+
+  // Guarda o corpo bruto só em arquivo local (contém dados de débito) e mostra só os nomes dos campos.
+  const respostaPath = join(tmpdir(), "sigapay_pix_resposta.json");
+  writeFileSync(respostaPath, JSON.stringify(r.raw, null, 2), "utf8");
+  const itens = pickItens(r.raw);
+  console.log(`Corpo bruto gravado em: ${respostaPath}`);
+  console.log(`Itens na resposta: ${itens.length}`);
+  if (itens[0] && typeof itens[0] === "object") {
+    console.log(`Campos do primeiro item: ${Object.keys(itens[0] as object).join(", ")}`);
+  }
+
   console.log(`Cabeçalhos da resposta: ${r.headerNames.join(", ") || "(nenhum)"}`);
   console.log(`Set-Cookie: ${r.setCookie.length} cookie(s) (valores não impressos)`);
   console.log(

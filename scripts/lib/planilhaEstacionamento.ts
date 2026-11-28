@@ -1,0 +1,356 @@
+/**
+ * Planilha de débitos de estacionamento (ACT / avisos), no mesmo formato da planilha de multas:
+ *
+ *   G:\My Drive\Lanza Locações\Débitos estacionamento.xlsx
+ *
+ *   - Aba "Resumo": quantidade e total (R$) por veículo, com total geral.
+ *   - Uma aba por parceiro: um bloco por placa (banner "PLACA - MODELO" + tabela de avisos).
+ *
+ * Os dados ficam num JSON local (chave = placa + data da notificação ao minuto), então
+ * consultar de novo (app ou web) atualiza a linha e não duplica. A planilha é reescrita
+ * inteira a cada gravação a partir desse JSON.
+ *
+ * Parceiro e modelo vêm de "Contratos - frota.xlsx" (contrato com início mais recente).
+ */
+import ExcelJS from "exceljs";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const PASTA_DRIVE = path.join("G:\\My Drive", "Lanza Locações");
+
+export const CAMINHO_PLANILHA_ESTACIONAMENTO =
+  process.env.PLANILHA_ESTACIONAMENTO_XLSX?.trim() || path.join(PASTA_DRIVE, "Débitos estacionamento.xlsx");
+
+export const CAMINHO_DADOS_ESTACIONAMENTO =
+  process.env.PLANILHA_ESTACIONAMENTO_DADOS?.trim() ||
+  path.join(os.homedir(), ".lanza-debitos", "estacionamento.json");
+
+const CAMINHO_CONTRATOS =
+  process.env.CONTRATOS_FROTA_XLSX?.trim() || path.join(PASTA_DRIVE, "Contratos - frota.xlsx");
+
+const CABECALHO_DETALHE = [
+  "Data da notificação",
+  "Cidade",
+  "Valor (R$)",
+  "Status",
+  "Prazo para regularização",
+  "Motivo",
+  "Veículo",
+  "Origem",
+  "Id",
+  "Consultado em",
+];
+
+export type LinhaDebito = {
+  placa: string;
+  cidade: string;
+  /** Data/hora da notificação (já convertida). Se não der para ler, fica null e usa dataTexto. */
+  dataNotificacao: Date | null;
+  dataTexto: string;
+  /** null = não informado pela fonte (não sobrescreve valor já salvo). */
+  valor: number | null;
+  status: string;
+  prazo: string;
+  motivo: string;
+  veiculo: string;
+  origem: "App" | "Web";
+  id: string;
+};
+
+type Registro = {
+  placa: string;
+  cidade: string;
+  dataNotificacao: string | null;
+  dataTexto: string;
+  valor: number | null;
+  status: string;
+  prazo: string;
+  motivo: string;
+  veiculo: string;
+  origem: "App" | "Web";
+  id: string;
+  consultadoEm: string;
+};
+
+type Contrato = { parceiro: string; modelo: string; inicio: number };
+
+export type ResultadoGravacao = { novos: number; atualizados: number; caminho: string };
+
+function placaCompacta(p: string): string {
+  return p.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+}
+
+/** Lê "03/11/2025 - 16:21:10" ou "9/10/2026 - 12:51:01" (horário de Brasília). */
+export function parseDataBr(s: string): Date | null {
+  const m = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})\s*-?\s*(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  if (!m) return null;
+  const [, dd, mm, yyyy, hh, mi, ss = "00"] = m;
+  const d = new Date(
+    `${yyyy}-${mm.padStart(2, "0")}-${dd.padStart(2, "0")}T${hh.padStart(2, "0")}:${mi}:${ss}-03:00`,
+  );
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function chaveDe(placa: string, dataIso: string | null, texto: string): string {
+  const minuto = dataIso ? dataIso.slice(0, 16) : texto.replace(/\D/g, "").slice(0, 12);
+  return `${placaCompacta(placa)}|${minuto}`;
+}
+
+function textoCelula(v: ExcelJS.CellValue): string {
+  if (v == null) return "";
+  if (v instanceof Date) return v.toISOString();
+  if (typeof v === "object") {
+    if ("richText" in v && Array.isArray(v.richText)) return v.richText.map((p) => p.text ?? "").join("");
+    if ("text" in v && typeof v.text === "string") return v.text;
+    if ("result" in v && v.result != null) return textoCelula(v.result as ExcelJS.CellValue);
+    return "";
+  }
+  return String(v);
+}
+
+function dataDaCelula(v: ExcelJS.CellValue): number {
+  if (v instanceof Date) return v.getTime();
+  const d = parseDataBr(textoCelula(v));
+  return d ? d.getTime() : 0;
+}
+
+/** Contrato mais recente por placa: parceiro e modelo. */
+async function carregarContratos(): Promise<Map<string, Contrato>> {
+  const mapa = new Map<string, Contrato>();
+  if (!fs.existsSync(CAMINHO_CONTRATOS)) return mapa;
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.readFile(CAMINHO_CONTRATOS);
+  const ws = wb.worksheets[0];
+  if (!ws) return mapa;
+
+  const header = ws.getRow(1);
+  const col: Record<string, number> = {};
+  header.eachCell((c, n) => {
+    col[textoCelula(c.value).trim().toLowerCase()] = n;
+  });
+  const cPlaca = col["placa"];
+  const cParceiro = col["parceiro"];
+  const cModelo = col["marca/modelo"];
+  const cInicio = col["início"] ?? col["inicio"];
+  if (!cPlaca || !cParceiro) return mapa;
+
+  for (let r = 2; r <= ws.rowCount; r++) {
+    const row = ws.getRow(r);
+    const placa = placaCompacta(textoCelula(row.getCell(cPlaca).value));
+    const parceiro = textoCelula(row.getCell(cParceiro).value).trim();
+    if (!placa || !parceiro) continue;
+    const inicio = cInicio ? dataDaCelula(row.getCell(cInicio).value) : 0;
+    const atual = mapa.get(placa);
+    if (!atual || inicio >= atual.inicio) {
+      mapa.set(placa, {
+        parceiro,
+        modelo: cModelo ? textoCelula(row.getCell(cModelo).value).trim() : "",
+        inicio,
+      });
+    }
+  }
+  return mapa;
+}
+
+function lerDados(): Registro[] {
+  if (!fs.existsSync(CAMINHO_DADOS_ESTACIONAMENTO)) return [];
+  return JSON.parse(fs.readFileSync(CAMINHO_DADOS_ESTACIONAMENTO, "utf8")) as Registro[];
+}
+
+function gravarDados(registros: Registro[]): void {
+  fs.mkdirSync(path.dirname(CAMINHO_DADOS_ESTACIONAMENTO), { recursive: true });
+  fs.writeFileSync(CAMINHO_DADOS_ESTACIONAMENTO, JSON.stringify(registros, null, 2), "utf8");
+}
+
+/** Nome de aba válido no Excel (máx. 31 caracteres, sem []:*?/\). */
+function nomeDeAba(nome: string): string {
+  return nome.replace(/[\[\]:*?/\\]/g, " ").replace(/\s+/g, " ").trim().slice(0, 31) || "Sem nome";
+}
+
+/**
+ * Grava (ou atualiza) as linhas de débito, atualiza o JSON e reescreve a planilha.
+ * Regra de valor: se a fonte não trouxe valor (null ou 0), mantém o valor já salvo.
+ */
+export async function gravarDebitosEstacionamento(linhas: LinhaDebito[]): Promise<ResultadoGravacao> {
+  const registros = lerDados();
+  const indice = new Map<string, number>();
+  registros.forEach((r, i) => {
+    indice.set(chaveDe(r.placa, r.dataNotificacao, r.dataTexto), i);
+  });
+
+  const agora = new Date().toISOString();
+  let novos = 0;
+  let atualizados = 0;
+
+  for (const l of linhas) {
+    const dataIso = l.dataNotificacao ? l.dataNotificacao.toISOString() : null;
+    const chave = chaveDe(l.placa, dataIso, l.dataTexto);
+    const valorNovo = l.valor != null && l.valor > 0 ? l.valor : null;
+    const i = indice.get(chave);
+
+    if (i != null) {
+      atualizados++;
+      const r = registros[i];
+      registros[i] = {
+        ...r,
+        cidade: l.cidade || r.cidade,
+        valor: valorNovo ?? r.valor,
+        status: l.status || r.status,
+        prazo: l.prazo || r.prazo,
+        motivo: l.motivo || r.motivo,
+        veiculo: l.veiculo || r.veiculo,
+        origem: l.origem,
+        id: l.id || r.id,
+        consultadoEm: agora,
+      };
+    } else {
+      novos++;
+      indice.set(chave, registros.length);
+      registros.push({
+        placa: placaCompacta(l.placa),
+        cidade: l.cidade,
+        dataNotificacao: dataIso,
+        dataTexto: l.dataTexto,
+        valor: valorNovo,
+        status: l.status,
+        prazo: l.prazo,
+        motivo: l.motivo,
+        veiculo: l.veiculo,
+        origem: l.origem,
+        id: l.id,
+        consultadoEm: agora,
+      });
+    }
+  }
+
+  gravarDados(registros);
+  const contratos = await carregarContratos();
+  const caminho = await gerarPlanilha(registros, contratos);
+  return { novos, atualizados, caminho };
+}
+
+/** Reescreve a planilha inteira a partir dos registros. */
+async function gerarPlanilha(registros: Registro[], contratos: Map<string, Contrato>): Promise<string> {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "Lanza Locações";
+
+  const parceiroDe = (placa: string) => contratos.get(placa)?.parceiro || "Sem contrato";
+  const modeloDe = (placa: string, veiculo: string) => contratos.get(placa)?.modelo || veiculo || "";
+
+  const porPlaca = new Map<string, Registro[]>();
+  for (const r of registros) {
+    const p = placaCompacta(r.placa);
+    const lista = porPlaca.get(p) ?? [];
+    lista.push(r);
+    porPlaca.set(p, lista);
+  }
+
+  const placas = [...porPlaca.keys()].sort(
+    (a, b) => parceiroDe(a).localeCompare(parceiroDe(b), "pt-BR") || a.localeCompare(b),
+  );
+
+  // Aba Resumo: quantidade e total por veículo.
+  const resumo = wb.addWorksheet("Resumo");
+  resumo.addRow(["Parceiro", "Placa", "Modelo", "Quantidade", "Valor total (R$)"]);
+  resumo.getRow(1).font = { bold: true };
+  resumo.columns = [{ width: 18 }, { width: 12 }, { width: 30 }, { width: 12 }, { width: 18 }];
+  for (const p of placas) {
+    const lista = porPlaca.get(p) ?? [];
+    const total = lista.reduce((s, r) => s + (r.valor ?? 0), 0);
+    const row = resumo.addRow([parceiroDe(p), p, modeloDe(p, lista[0]?.veiculo ?? ""), lista.length, total]);
+    row.getCell(5).numFmt = '"R$" #,##0.00';
+  }
+  if (placas.length) {
+    const ultima = placas.length + 1;
+    const total = resumo.addRow([
+      "Total",
+      "",
+      "",
+      { formula: `SUM(D2:D${ultima})` },
+      { formula: `SUM(E2:E${ultima})` },
+    ]);
+    total.font = { bold: true };
+    total.getCell(5).numFmt = '"R$" #,##0.00';
+  }
+
+  // Uma aba por parceiro, com um bloco por placa.
+  const porParceiro = new Map<string, string[]>();
+  for (const p of placas) {
+    const nome = parceiroDe(p);
+    const lista = porParceiro.get(nome) ?? [];
+    lista.push(p);
+    porParceiro.set(nome, lista);
+  }
+
+  for (const [parceiro, lista] of [...porParceiro.entries()].sort((a, b) => a[0].localeCompare(b[0], "pt-BR"))) {
+    const ws = wb.addWorksheet(nomeDeAba(parceiro));
+    ws.columns = [
+      { width: 18 },
+      { width: 14 },
+      { width: 14 },
+      { width: 12 },
+      { width: 22 },
+      { width: 40 },
+      { width: 12 },
+      { width: 9 },
+      { width: 18 },
+      { width: 18 },
+    ];
+    let linha = 1;
+    for (const p of lista) {
+      const itens = [...(porPlaca.get(p) ?? [])].sort(
+        (a, b) => dataOrdem(a) - dataOrdem(b),
+      );
+      const modelo = modeloDe(p, itens[0]?.veiculo ?? "");
+
+      ws.mergeCells(linha, 1, linha, CABECALHO_DETALHE.length);
+      const banner = ws.getCell(linha, 1);
+      banner.value = `${p}${modelo ? ` - ${modelo}` : ""}`;
+      banner.font = { bold: true, color: { argb: "FFFFFFFF" } };
+      banner.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1F4E78" } };
+      linha++;
+
+      const cab = ws.getRow(linha);
+      cab.values = CABECALHO_DETALHE;
+      cab.font = { bold: true };
+      linha++;
+
+      for (const r of itens) {
+        const row = ws.getRow(linha);
+        const data = r.dataNotificacao ? new Date(r.dataNotificacao) : r.dataTexto;
+        row.getCell(1).value = data;
+        row.getCell(1).numFmt = "dd/mm/yyyy hh:mm";
+        row.getCell(2).value = r.cidade;
+        row.getCell(3).value = r.valor ?? null;
+        row.getCell(3).numFmt = '"R$" #,##0.00';
+        row.getCell(4).value = r.status;
+        row.getCell(5).value = r.prazo;
+        row.getCell(6).value = r.motivo;
+        row.getCell(7).value = r.veiculo;
+        row.getCell(8).value = r.origem;
+        row.getCell(9).value = r.id;
+        row.getCell(10).value = new Date(r.consultadoEm);
+        row.getCell(10).numFmt = "dd/mm/yyyy hh:mm";
+        linha++;
+      }
+      linha++; // linha em branco entre placas
+    }
+  }
+
+  fs.mkdirSync(path.dirname(CAMINHO_PLANILHA_ESTACIONAMENTO), { recursive: true });
+  try {
+    await wb.xlsx.writeFile(CAMINHO_PLANILHA_ESTACIONAMENTO);
+    return CAMINHO_PLANILHA_ESTACIONAMENTO;
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    throw new Error(
+      `Não consegui salvar ${CAMINHO_PLANILHA_ESTACIONAMENTO}: ${msg}. Feche a planilha se ela estiver aberta no Excel.`,
+    );
+  }
+}
+
+function dataOrdem(r: Registro): number {
+  if (r.dataNotificacao) return new Date(r.dataNotificacao).getTime();
+  return parseDataBr(r.dataTexto)?.getTime() ?? 0;
+}

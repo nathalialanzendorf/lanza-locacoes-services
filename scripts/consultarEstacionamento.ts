@@ -25,6 +25,7 @@
  *   npx tsx scripts/consultarEstacionamento.ts [--placa PLACA] [--phone TELEFONE] [--dry-run]
  *   npx tsx scripts/consultarEstacionamento.ts --sessao [--placa PLACA] [--dry-run]
  */
+import fs from "node:fs";
 import readline from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 
@@ -58,8 +59,36 @@ Padrão: SMS placa a placa, com o código digitado no terminal. Sem --placa: fro
 --phone: telefone do SMS (ou SIGAPAY_PIX_PHONE). Enter sem código pula a placa.
 --dry-run: a API só simula, não grava (o SMS ainda é enviado).
 --sessao: modo antigo, sem SMS, com SIGAPAY_COOKIE/SIGAPAY_TOKEN.
+--codigo-arquivo CAMINHO: lê o código SMS desse arquivo em vez do teclado (PULAR pula a placa).
 `);
   process.exit(0);
+}
+
+/**
+ * Fonte de código por arquivo (--codigo-arquivo): em vez de ler o teclado, espera
+ * um arquivo com os dígitos do SMS, lê e apaga. O texto PULAR pula a placa.
+ * Serve para quando outro processo (ou pessoa) fornece o código fora do terminal.
+ */
+function perguntaPorArquivo(caminho: string) {
+  return {
+    async question(prompt: string): Promise<string> {
+      console.log(`${prompt}(aguardando o arquivo ${caminho})`);
+      fs.rmSync(caminho, { force: true });
+      const limite = Date.now() + 10 * 60 * 1000;
+      while (Date.now() < limite) {
+        if (fs.existsSync(caminho)) {
+          const txt = fs.readFileSync(caminho, "utf8").trim();
+          if (txt) {
+            fs.rmSync(caminho, { force: true });
+            return txt.toUpperCase() === "PULAR" ? "" : txt;
+          }
+        }
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+      return "";
+    },
+    close(): void {},
+  };
 }
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -154,9 +183,10 @@ async function main(): Promise<void> {
   if (!phone) {
     throw new Error("Informe o telefone do SMS: --phone 48999999999 ou SIGAPAY_PIX_PHONE.");
   }
-  if (!input.isTTY) {
+  const codigoArquivo = valorDe("--codigo-arquivo");
+  if (!codigoArquivo && !input.isTTY) {
     throw new Error(
-      "O código SMS é digitado no terminal: rode em um terminal interativo (ou use --sessao).",
+      "O código SMS é digitado no terminal: rode em um terminal interativo (ou use --codigo-arquivo ou --sessao).",
     );
   }
   const { consultarPlacaPorOtp } = await import("./lib/sigapayPixFluxo.js");
@@ -170,7 +200,9 @@ async function main(): Promise<void> {
   const avisosApi: string[] = [];
   const pendencias: string[] = [];
 
-  const rl = readline.createInterface({ input, output });
+  const rl = codigoArquivo
+    ? perguntaPorArquivo(codigoArquivo)
+    : readline.createInterface({ input, output });
   try {
     for (let i = 0; i < frota.length; i++) {
       const placa = frota[i]!;
@@ -194,6 +226,33 @@ async function main(): Promise<void> {
         console.log(
           `  ${rotulo} | ${quando(a.dataHoraRaw, a.dataHoraIso)} | ${brl.format(a.valor)} | ${a.local ?? "—"} | EST-${a.id}`,
         );
+      }
+
+      // Planilha de débitos (G:\My Drive\Lanza Locações). Não grava em simulação nem com --sem-planilha.
+      if (!dryRun && !process.argv.includes("--sem-planilha")) {
+        try {
+          const { gravarDebitosEstacionamento } = await import("./lib/planilhaEstacionamento.js");
+          const r = await gravarDebitosEstacionamento(
+            res.avisos.map((a) => ({
+              placa: rotulo,
+              cidade: a.local ?? "",
+              dataNotificacao: a.dataHoraIso ? new Date(a.dataHoraIso) : null,
+              dataTexto: a.dataHoraRaw,
+              valor: a.valor > 0 ? a.valor : null,
+              status: "Em aberto",
+              prazo: "",
+              motivo: "",
+              veiculo: "",
+              origem: "Web" as const,
+              id: `EST-${a.id}`,
+            })),
+          );
+          console.log(`  Planilha: novos ${r.novos} | atualizados ${r.atualizados}`);
+        } catch (e) {
+          const m = e instanceof Error ? e.message : String(e);
+          console.log(`  Falha ao gravar na planilha: ${m}`);
+          pendencias.push(`${rotulo}: falha na planilha (${m})`);
+        }
       }
 
       try {

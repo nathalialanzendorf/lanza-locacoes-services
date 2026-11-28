@@ -5,8 +5,6 @@
  * Mesmos passos dos scripts sigapayPixSolicitarCodigo.ts e sigapayPixVerificarCodigo.ts,
  * mas no mesmo processo, para o consultarEstacionamento.ts chamar placa a placa.
  */
-import type readline from "node:readline/promises";
-
 import { formatPlacaHyphen } from "../../src/lib/placa.js";
 import {
   extrairAvisos,
@@ -18,6 +16,9 @@ import {
   solicitarCodigoPixRegularizacao,
   verificarCodigoPixRegularizacao,
 } from "../../src/lib/sigapay/pixRegularizacao.js";
+
+/** Fonte do código SMS: o `readline` do terminal ou a leitura de um arquivo. */
+export type PerguntaCodigo = { question(prompt: string): Promise<string> };
 
 export type ResultadoPlacaPix = {
   avisos: AvisoEstacionamento[];
@@ -35,7 +36,7 @@ function msg(e: unknown): string {
 }
 
 export async function consultarPlacaPorOtp(
-  rl: readline.Interface,
+  rl: PerguntaCodigo,
   phone: string,
   placa: string,
 ): Promise<ResultadoPlacaPix> {

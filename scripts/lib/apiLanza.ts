@@ -17,23 +17,29 @@ export function apiBase(): string {
 }
 
 let bearer = process.env.LANZA_BEARER_TOKEN?.trim() || "";
+/** true quando o token veio do login por e-mail e senha (e não de LANZA_BEARER_TOKEN). */
+let bearerDeLogin = false;
 
 export async function apiHeaders(): Promise<Record<string, string>> {
   const headers: Record<string, string> = {
     Accept: "application/json",
     "Content-Type": "application/json",
   };
-  const key = process.env.LANZA_API_KEY?.trim();
-  if (key) {
-    headers["X-API-Key"] = key;
-    return headers;
+  const email = process.env.LANZA_API_EMAIL?.trim();
+  const password = process.env.LANZA_API_PASSWORD?.trim();
+  // Com e-mail e senha definidos, o script sempre loga e ignora LANZA_API_KEY.
+  const usarLogin = Boolean(email && password);
+  if (!usarLogin) {
+    const key = process.env.LANZA_API_KEY?.trim();
+    if (key) {
+      headers["X-API-Key"] = key;
+      return headers;
+    }
   }
-  if (!bearer) {
-    const email = process.env.LANZA_API_EMAIL?.trim();
-    const password = process.env.LANZA_API_PASSWORD?.trim();
+  if (!bearer || (usarLogin && !bearerDeLogin)) {
     if (!email || !password) {
       throw new Error(
-        "API sem autenticação. Defina LANZA_API_KEY, LANZA_BEARER_TOKEN ou LANZA_API_EMAIL e LANZA_API_PASSWORD.",
+        "API sem autenticação. Defina LANZA_API_EMAIL e LANZA_API_PASSWORD (ou LANZA_API_KEY).",
       );
     }
     const res = await fetch(`${apiBase()}/api/auth/login`, {
@@ -46,6 +52,7 @@ export async function apiHeaders(): Promise<Record<string, string>> {
       throw new Error(`Login da API falhou (HTTP ${res.status}): ${body.error ?? "sem token"}`);
     }
     bearer = body.token;
+    bearerDeLogin = true;
   }
   headers.Authorization = `Bearer ${bearer}`;
   return headers;
@@ -56,11 +63,21 @@ export async function apiRequest<T = unknown>(
   caminho: string,
   body?: unknown,
 ): Promise<T> {
-  const res = await fetch(`${apiBase()}${caminho}`, {
+  let res = await fetch(`${apiBase()}${caminho}`, {
     method,
     headers: await apiHeaders(),
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  // Token de login expirado: loga de novo e tenta uma vez.
+  if (res.status === 401 && bearerDeLogin) {
+    bearer = "";
+    bearerDeLogin = false;
+    res = await fetch(`${apiBase()}${caminho}`, {
+      method,
+      headers: await apiHeaders(),
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  }
   const text = await res.text();
   if (!res.ok) {
     throw new Error(`API ${method} ${caminho} HTTP ${res.status}: ${text.slice(0, 300)}`);

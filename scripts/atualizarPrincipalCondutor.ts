@@ -634,19 +634,20 @@ async function consultarContas(
     }
     let respostas: RespostaVeiculo[];
     try {
-      respostas = await consultarSenatran(pendentes, usarCert);
+      respostas = await consultarSenatran(pares, usarCert);
     } catch (e) {
       console.error(e instanceof Error ? e.message : String(e));
       break;
     }
+    // Cada conta é consultada com TODAS as placas: uma placa pode ser de mais de
+    // um possuidor (ex.: AVU6740 aparece na Lanza e na Regiane).
     let novos = 0;
-    const ainda: [string, string][] = [];
-    for (const par of pendentes) {
+    for (const par of pares) {
       const r = respostas.find((x) => x.placa === par[0]);
       if (r?.ok && r.consulta) {
-        porPlaca.set(par[0], r.consulta);
+        porPlaca.set(par[0], unirConsultas(porPlaca.get(par[0]), r.consulta));
         novos++;
-      } else ainda.push(par);
+      }
     }
     gravarCache(porPlaca);
     try {
@@ -654,8 +655,8 @@ async function consultarContas(
     } catch (e) {
       console.error(`Gravação parcial falhou: ${e instanceof Error ? e.message : String(e)}`);
     }
-    console.log(`Conta ${conta}: ${novos} veículo(s) lido(s).`);
-    pendentes = ainda;
+    console.log(`Conta ${conta}: ${novos} veículo(s) lido(s) nesta conta.`);
+    pendentes = pares.filter(([placa]) => !porPlaca.has(placa));
     if (novos === 0) {
       console.log("Esta conta não tem veículos pendentes.");
       break;
@@ -669,6 +670,24 @@ async function consultarContas(
     console.error(e instanceof Error ? e.message : String(e));
   }
   return { porPlaca, fora: pendentes.map((p) => p[0]) };
+}
+
+// Une duas leituras da mesma placa (de contas diferentes), sem repetir registros iguais.
+function unirConsultas(a: ConsultaPc | undefined, b: ConsultaPc): ConsultaPc {
+  if (!a) return b;
+  const unir = <T,>(x: T[], y: T[]): T[] => {
+    const vistos = new Set<string>();
+    const out: T[] = [];
+    for (const item of [...x, ...y]) {
+      const k = JSON.stringify(item);
+      if (!vistos.has(k)) {
+        vistos.add(k);
+        out.push(item);
+      }
+    }
+    return out;
+  };
+  return { inds: unir(a.inds, b.inds), sols: unir(a.sols, b.sols) };
 }
 
 // Junta com o cache existente: cada execução lê uma conta e não pode apagar as
@@ -686,7 +705,12 @@ function gravarCache(porPlaca: Map<string, ConsultaPc>): void {
     }
   }
   for (const [placa, consulta] of porPlaca) {
-    veiculos[placa] = { ...consulta, lidoEm: agora };
+    const antes = veiculos[placa] as ConsultaPc | undefined;
+    const unido = unirConsultas(
+      antes ? { inds: antes.inds ?? [], sols: antes.sols ?? [] } : undefined,
+      consulta,
+    );
+    veiculos[placa] = { ...unido, lidoEm: agora };
   }
   fs.writeFileSync(
     CACHE,
@@ -896,10 +920,73 @@ function selfTest(): void {
   console.log("self-test ok");
 }
 
+// Resumo para WhatsApp (flag --resumo). Conteúdo curado à mão: edite aqui e rode de novo.
+// Parceiro = aba da planilha, ou o que foi corrigido na conversa.
+const RESUMO_LEGENDA = "Legenda: ✅ aceito | ⚠️ pendente | 🚫 não aceito | ⛔ não indicado";
+const RESUMO_ATIVOS: [string, string, string, string, string, string][] = [
+  // [parceiro, placa, marca/modelo, condutor, situacao, nota]
+  ["Felipe", "FHG0B73", "Ford/Fiesta", "Juliano Foizer Silveira", "aceito 24/11", ""],
+  ["Felipe", "MLW7I09", "Hyundai/HB20", "Kleber D Lucas Barros Cabral", "aceito 18/11", ""],
+  ["Felipe", "QJB0I83", "VW/Fox", "Leandro da Rosa Rodrigues", "aceito 23/11", ""],
+  ["Maicon", "AVU6740", "VW/Gol", "Luis Sebastian Garcia Tabata", "aceito 19/11", "confirmar"],
+  ["Regiane", "MKV6268", "Hyundai/HB20", "Karine de Oliveira Rolim", "aceito 27/10", "confirmar"],
+  ["Ana", "QHD7A98", "Toyota/Etios", "Rafaela Matias Araujo", "aceito", ""],
+  ["Ramon", "MLN0B87", "Ford/Fiesta", "Andre Pereira Fernandes Joao", "aceito", ""],
+];
+const RESUMO_PENDENTES: [string, string, string, string][] = [
+  // [parceiro, placa, marca/modelo, detalhe]
+  [
+    "Maicon",
+    "BBV6A91",
+    "VW/Novo Gol",
+    "Alexandre Domingues Cavalheiro indicado em 19/11, aguardando autorizacao ate 19/12",
+  ],
+];
+const RESUMO_SEM_INDICACAO: [string, string, string][] = [
+  // [parceiro, placa, marca/modelo]
+  ["Baiano", "IYR8F19", "Peugeot/2008"],
+  ["Baiano", "RLA1G81", "Peugeot/2008"],
+  ["Felipe", "OZC0B50", "Ford/Focus"],
+  ["Jonys", "IXT7I93", "Renault/Sandero"],
+  ["Luiz Paulo", "IWP5G63", "Renault/Sandero"],
+  ["Luiz Paulo", "IVP8D76", "Hyundai/HB20"],
+  ["Luiz Paulo", "MLX2H34", "Hyundai/HB20"],
+  ["Luiz Paulo", "RAH4F54", "Fiat/Mobi"],
+];
+
+function montarResumoWhatsApp(): string {
+  const linhas: string[] = [
+    "*Principal condutor - consulta (28/11)*",
+    "",
+    RESUMO_LEGENDA,
+    "",
+    "Lidas no SENATRAN: 6 placas (Lanza, Felipe e Regiane)",
+    "Lidas no app CNH Digital (Ana): 2 placas",
+    "",
+    "*Condutor ativo:*",
+  ];
+  for (const [parceiro, placa, modelo, condutor, situacao, nota] of RESUMO_ATIVOS) {
+    linhas.push(`✅ ${parceiro} - ${placa} - ${modelo}: ${condutor} (${situacao})${nota ? ` - ${nota}` : ""}`);
+  }
+  linhas.push("", "*Pendente:*");
+  for (const [parceiro, placa, modelo, detalhe] of RESUMO_PENDENTES) {
+    linhas.push(`⚠️ ${parceiro} - ${placa} - ${modelo}: ${detalhe}`);
+  }
+  linhas.push("", "*Sem indicacao (sem consulta no SENATRAN):*");
+  for (const [parceiro, placa, modelo] of RESUMO_SEM_INDICACAO) {
+    linhas.push(`⛔ ${parceiro} - ${placa} - ${modelo}`);
+  }
+  return linhas.join("\n");
+}
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   if (args.includes("--self-test")) {
     selfTest();
+    return;
+  }
+  if (args.includes("--resumo")) {
+    console.log(montarResumoWhatsApp());
     return;
   }
   const dryRun = args.includes("--dry-run");
