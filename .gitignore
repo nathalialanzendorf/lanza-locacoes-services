@@ -36,3 +36,6 @@ relatorios/_tmp/
 .pgtoken.tmp
 dist/
 server.mjs
+
+# Planilhas com dados pessoais (multas, contratos): só local, não comitar
+relatorios/
