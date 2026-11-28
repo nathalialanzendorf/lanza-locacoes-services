@@ -11,8 +11,8 @@ export async function main(argv: string[]): Promise<void> {
   if (sub === "-h" || sub === "--help") {
     console.log(`inicio-locacoes <derivar|listar> [--sobrescrever] [--dry-run]
 
-  derivar   Grava em veiculos.json (campo inicioLocacoes) a data da 1ª locação
-            registrada de cada placa (cliente-despesas.json).
+  derivar   Grava em lanza.veiculos (campo inicioLocacoes) a data da 1ª locação
+            registrada de cada placa (lanza.cliente_despesas).
             Por padrão só preenche placas SEM o campo; use --sobrescrever para
             recalcular todas. --dry-run mostra sem gravar.
   listar    Mostra a data derivada por placa (não grava).`);

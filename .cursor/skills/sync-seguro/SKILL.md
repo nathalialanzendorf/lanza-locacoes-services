@@ -3,13 +3,13 @@ name: sync-seguro
 description: >-
   Reads insurance bill PDFs under seguroComprovantesDir (see config/lanza_paths.json),
   extracts vehicle plate and premium amount, and writes Seguro expenses to
-  database/parceiro-despesas.json. Use when syncing seguro, boletos de seguro, lote de seguros,
+  lanza.parceiro_despesas. Use when syncing seguro, boletos de seguro, lote de seguros,
   comprovantes proteção veicular, or after adding PDFs to that folder.
 ---
 
 # Sync seguro — Proteção Veicular
 
-Lê **comprovantes / boletos de seguro** (PDF), extrai **placa** e **valor**, grava em `database/parceiro-despesas.json` (categoria `Seguro`). Alimenta **relatorio-prestacao-contas**.
+Lê **comprovantes / boletos de seguro** (PDF), extrai **placa** e **valor**, grava em `lanza.parceiro_despesas` (categoria `Seguro`). Alimenta **relatorio-prestacao-contas**.
 
 ## Onde estão os PDFs (canónico)
 
@@ -72,7 +72,7 @@ npx tsx src/run.ts sync-manutencao --categoria Seguro --dry-run
 npx tsx src/run.ts sync-manutencao --categoria Seguro
 ```
 
-Idempotente (guarda `rastreameManutencaoId` em `parceiro-despesas.json`); o rastreável é resolvido pela placa. Ver tool **`.cursor/tools/rastreame/`**.
+Idempotente (guarda `rastreameManutencaoId` em `lanza.parceiro_despesas`); o rastreável é resolvido pela placa. Ver tool **`.cursor/tools/rastreame/`**.
 
 ## Critério de conclusão
 

@@ -1,5 +1,5 @@
 /**
- * Converte motorista Rastreame → registro de database/clientes.json.
+ * Converte motorista Rastreame → registro de lanza.clientes.
  *
  * REGRA: o campo `observacao` do Rastreame NÃO é lido no pull — a database local
  * é fonte da verdade dos dados extras da CNH. No push, `observacao` é escrita

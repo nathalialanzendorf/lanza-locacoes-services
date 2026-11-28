@@ -25,7 +25,7 @@ Regra do projeto: skills de domínio **delegam execução** às tools (shell `np
 | **PF Antecedentes (SINIC)** | [pf-antecedentes/README.md](pf-antecedentes/README.md) | `src/lib/analiseCadastro/pfSinic.ts` | `relatorio-analise-cadastro` (skill relatorio-analise-cadastro) |
 | **TJSC Certidões** | [tjsc-certidoes/README.md](tjsc-certidoes/README.md) | `src/lib/analiseCadastro/tjsc.ts` | `relatorio-analise-cadastro` (skill relatorio-analise-cadastro) |
 | **PagBank** | [pagbank/README.md](pagbank/README.md) | `src/lib/pagbank/` | `pagbank check`, `pagbank creditos list`, `pagbank match` |
-| **Init Database** | [init-database/README.md](init-database/README.md) | `src/cli/` (referenciados) | (re)construção de `database/*.json` após perda de dados |
+| **Init Database** | [init-database/README.md](init-database/README.md) | `src/cli/` (referenciados) | (re)importação dos dados no PostgreSQL a partir das fontes externas |
 
 ## Quando ler tools (checklist do agente)
 

@@ -113,14 +113,14 @@ export type InfracaoRegistro = {
   condutorNaoIdentificado?: boolean;
   /** Operador confirmou: débito do parceiro/dono (não cobrar locatário). */
   debitoParceiroConfirmado?: boolean;
-  /** Parceiro confirmado manualmente (uuid → parceiros.json); sobrescreve dono atual da placa. */
+  /** Parceiro confirmado manualmente (uuid → lanza.parceiros); sobrescreve dono atual da placa. */
   debitoParceiroId?: string | null;
   revisarManual?: boolean;
   revisarMotivo?: string | null;
   pdfArquivo?: string | null;
   /** Notificação de autuação (`/infracoes/na/…`) — pasta Débitos. */
   notificacaoPdfArquivo?: string | null;
-  /** uuid em cliente-despesas.json quando existe débito cobrável espelhado. */
+  /** uuid em lanza.cliente_despesas quando existe débito cobrável espelhado. */
   clienteDespesaId?: string | null;
   /** Payload bruto do DETRAN (campos extras entre versões do portal). */
   detranRaw?: Record<string, unknown> | null;
@@ -169,7 +169,7 @@ export type SincronizarInfracaoResult = {
 };
 
 const DEFAULT_DESCRICAO =
-  "Infrações de trânsito sincronizadas do DETRAN SC. Chave natural: numeroAuto (case-insensitive). Com condutor na data da autuação → espelho cobrável em cliente-despesas.json; sem contrato/locatário → parceiro-despesas.json (custo do parceiro).";
+  "Infrações de trânsito sincronizadas do DETRAN SC. Chave natural: numeroAuto (case-insensitive). Com condutor na data da autuação → espelho cobrável em lanza.cliente_despesas; sem contrato/locatário → lanza.parceiro_despesas (custo do parceiro).";
 
 const DEFAULT_SCHEMA: Record<string, string> = {
   id: "uuid",
@@ -193,17 +193,17 @@ const DEFAULT_SCHEMA: Record<string, string> = {
   statusInfracao: "Advertida | Paga | Notificada | Justificada",
   statusDetran: "advertida | paga | justificada",
   fonte: "infracoes | debitos | historicoInfracoes",
-  condutorId: "uuid -> clientes.json",
+  condutorId: "uuid -> lanza.clientes",
   condutorConfirmado: "boolean",
   condutorContrato: "Pasta do contrato usado na inferência",
   condutorNaoIdentificado: "boolean — sem locatário na autuação (espelho parceiro-despesas)",
   debitoParceiroConfirmado: "boolean — débito do parceiro confirmado manualmente",
-  debitoParceiroId: "uuid -> parceiros.json — parceiro na época (confirmação manual)",
+  debitoParceiroId: "uuid -> lanza.parceiros — parceiro na época (confirmação manual)",
   revisarManual: "boolean — precisa revisão (ex.: sem data)",
   revisarMotivo: "Motivo da revisão manual",
   pdfArquivo: "Caminho do PDF — auto de infração (AIT)",
   notificacaoPdfArquivo: "Caminho do PDF — notificação de autuação (NA)",
-  clienteDespesaId: "uuid -> cliente-despesas.json (débito cobrável espelhado)",
+  clienteDespesaId: "uuid -> lanza.cliente_despesas (débito cobrável espelhado)",
   detranRaw: "Payload bruto DETRAN (campos extras)",
   origem: "detran-sc | backfill-cliente-despesas | manual",
   syncEm: "ISO 8601 — última sync DETRAN",
@@ -306,7 +306,7 @@ export function inputInfracaoFromDetran(
 }
 
 /**
- * Infração deve ter espelho em cliente-despesas.json (cobrança/Rastreame/encerramento).
+ * Infração deve ter espelho em lanza.cliente_despesas (cobrança/Rastreame/encerramento).
  * Regra: condutor ou contrato na data da autuação; sem locatário → parceiro-despesas.
  */
 export function infracaoDeveEspelharClienteDespesa(reg: Pick<
@@ -327,7 +327,7 @@ export function infracaoDeveEspelharClienteDespesa(reg: Pick<
   if (reg.revisarManual === true) return false;
   if (reg.condutorNaoIdentificado === true) return false;
   if (reg.condutorId) return true;
-  // Contrato sugerido sem cliente em clientes.json — não cobrar locatário.
+  // Contrato sugerido sem cliente em lanza.clientes — não cobrar locatário.
   if (reg.condutorContrato) return !!reg.clienteDespesaId;
   return false;
 }

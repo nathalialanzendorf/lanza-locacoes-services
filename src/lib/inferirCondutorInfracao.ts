@@ -313,7 +313,7 @@ function inferirCondutorContratoPlaca(
 
   let aviso: string | null = null;
   if (!condutorId) {
-    aviso = `Contrato sugere "${escolhido.clienteNome}" mas cliente não encontrado em clientes.json`;
+    aviso = `Contrato sugere "${escolhido.clienteNome}" mas cliente não encontrado em lanza.clientes`;
   } else if (candidatos.length > 1) {
     aviso = `${candidatos.length} contratos na data; usado o mais recente: ${escolhido.clienteNome}`;
   }

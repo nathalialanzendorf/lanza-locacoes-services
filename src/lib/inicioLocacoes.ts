@@ -70,7 +70,7 @@ export function getInicioLocacoes(placa: string): Date | null {
 
 /**
  * Deriva o início das locações de cada placa a partir do registro de locação
- * mais antigo em cliente-despesas.json (categorias de posse do locatário).
+ * mais antigo em lanza.cliente_despesas (categorias de posse do locatário).
  */
 export function derivarInicioLocacoes(): Map<string, string> {
   return derivarInicioLocacoesFromDespesas(loadClienteDespesasDb().clienteDespesas);
@@ -109,7 +109,7 @@ export type GravarInicioResult = {
 };
 
 /**
- * Grava o início derivado em veiculos.json.
+ * Grava o início derivado em lanza.veiculos.
  * - sobrescrever=false (default): só preenche quem está vazio.
  * - sobrescrever=true: substitui o valor existente pelo derivado.
  */

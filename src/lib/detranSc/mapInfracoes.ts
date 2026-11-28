@@ -315,7 +315,7 @@ function unwrapPayload(raw: unknown): DetranScConsultaVeiculo {
 /**
  * Extrai multas cobráveis e histórico conforme regras Lanza:
  * - infracoes: autuações notificadas sem boleto (cobrável locatário)
- * - debitos: multas em aberto → infracoes.json; IPVA/licenciamento → parceiro-despesas (syncDespesasVeiculo)
+ * - debitos: multas em aberto → lanza.infracoes; IPVA/licenciamento → parceiro-despesas (syncDespesasVeiculo)
  * - historicoInfracoes: quitadas no DETRAN (não cobrar locatário)
  * - mesmo numeroAuto em infracoes + debitos → registro único mesclado
  */

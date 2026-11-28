@@ -15,7 +15,7 @@ description: >-
 
 Skill de **negócio**: dado um candidato a locatário, consultar **fontes públicas
 gratuitas** de antecedentes criminais e processos e gerar um **relatório
-estruturado** em `relatorios/analise-cadastro/`. Não altera `database/clientes.json`.
+estruturado** em `relatorios/analise-cadastro/`. Não altera `lanza.clientes`.
 
 As consultas rodam num **Chrome real** (mesmo padrão do solver DETRAN SC): o
 operador resolve o **captcha/login** na janela e o harness captura o resultado.
@@ -60,7 +60,7 @@ manual (captcha/preenchimento/login); o restante é automático.
 | `--solicitante` | não | Operador que faz a análise de cadastro |
 | `--aprovar` / `--reprovar` | não | Decisão do operador: passou (`aprovado=true`) ou não (`false`); sem nenhuma → `pendente` |
 | `--cliente` | não | Cliente a vincular (`id` ou `cpf`); default: o CPF da análise |
-| `--sem-vinculo` | não | Não espelha o resultado no cliente (`clientes.json`) |
+| `--sem-vinculo` | não | Não espelha o resultado no cliente (`lanza.clientes`) |
 | `--timeout-min` | não | Minutos de espera por fonte (default 6) |
 | `--sem-browser` | não | Não abre o Chrome; só relatório-esqueleto (fontes pendentes) |
 | `--out` | não | Base de saída (default: `relatorios/analise-cadastro/<cpf>-<data>`) |
@@ -97,15 +97,15 @@ O `.json` contém:
   `achados[]`, `evidencia` (ex.: PDF da PF).
 - `alertaGeral` + `resumo` — conclusão automática.
 
-### Histórico — `database/analise-cadastro.json`
+### Histórico — `lanza.triagens`
 
 Cada execução real (não `--sem-browser`) grava um **registro de histórico** em
-`database/analise-cadastro.json` (módulo `src/lib/analiseCadastro/triagemDb.ts`):
+`lanza.triagens` (módulo `src/lib/analiseCadastro/triagemDb.ts`):
 
 - **Chave natural:** `cpf` + `dataConsulta` (AAAA-MM-DD) — uma análise por dia
   por CPF; rodar de novo no mesmo dia **atualiza** (idempotente). Dias diferentes
   acumulam histórico.
-- `clienteId` vincula a `clientes.json` quando o CPF está cadastrado.
+- `clienteId` vincula a `lanza.clientes` quando o CPF está cadastrado.
 - Guarda o **resumo por fonte** (status, alerta, observação, qtd. de achados,
   evidência) e os **caminhos** dos relatórios `.json`/`.txt` (o detalhe completo
   fica nos relatórios, não na database).
@@ -117,7 +117,7 @@ npx tsx src/run.ts relatorio-analise-cadastro --listar [--cpf CPF] [--com-alerta
 
 ## Vínculo ao cliente + cadastro-cliente
 
-A análise **espelha o resultado no cliente** (`database/clientes.json`), na coluna
+A análise **espelha o resultado no cliente** (`lanza.clientes`), na coluna
 `analiseCadastro`: **`aprovado`** (passou? `true`/`false`/`null`=pendente) e
 **`dataConsulta`** (quando foi realizada), além de `alertaGeral`, `resumo`,
 `analiseId` e `relatorioTxt`.
@@ -126,23 +126,23 @@ Fluxo recomendado ao analisar um candidato:
 
 1. Rodar a análise; **revisar** os achados (conferir homônimos por CPF/nascimento).
 2. Registrar a decisão com **`--aprovar`** ou **`--reprovar`** (sem flag fica
-   `pendente`). A decisão grava em `analise-cadastro.json` **e** no cliente.
+   `pendente`). A decisão grava em `lanza.triagens` **e** no cliente.
 3. **Se aprovado**, acionar a skill **`cadastro-cliente`** para registrar o
    locatário (CNH + comprovante). O cliente recém-criado **herda automaticamente**
    a última análise daquele CPF — mesmo que a análise tenha sido feita **antes**
    do cadastro (não é preciso re-rodar).
 
 - **Reprovado inativa o cliente:** com `--reprovar` (ou herança de uma análise
-  `aprovado=false`), o cliente é marcado **`ativo=false`** em `clientes.json`
+  `aprovado=false`), o cliente é marcado **`ativo=false`** em `lanza.clientes`
   (inativação **local**; os syncs não empurram inativação ao Rastreame).
 - Se o CPF **ainda não** está cadastrado, a CLI avisa e a herança ocorre no
   momento do `cadastro-cliente`.
 - Para apontar outro cliente (ex.: CPF divergente), use `--cliente <id|cpf>`.
-- Para **não** mexer no `clientes.json`, use `--sem-vinculo`.
+- Para **não** mexer no `lanza.clientes`, use `--sem-vinculo`.
 - Mudar a decisão depois sem re-rodar: `merge-cliente editar <id|cpf> patch.json`
   com `{ "analiseCadastro": { "aprovado": true, ... } }`.
 
-### Achados por cliente — `database/cliente-analise.json`
+### Achados por cliente — `lanza.cliente_analise_registros`
 
 Toda execução real grava também, de forma **granular**, **o que foi identificado**,
 **em qual site** e **quando**: uma linha por **CPF × fonte × dia** com `identificado`

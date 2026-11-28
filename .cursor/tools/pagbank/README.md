@@ -89,7 +89,7 @@ npx tsx src/run.ts baixa-recebimento plano --cliente Virginia --valor 650 --data
 
 Para cada **crédito** no extrato:
 
-1. Identificar **cliente** pelo nome na descrição / pagador PIX vs `clientes.json` (ativos).
+1. Identificar **cliente** pelo nome na descrição / pagador PIX vs `lanza.clientes` (ativos).
 2. Localizar **despesa em aberto** mais antiga do motorista (`ATRASADO` semanal).
 3. Montar **plano de baixa** (integral, parcial ou integral com desconto).
 4. Incluir **próxima parcela** em aberto na pré-visualização.
@@ -99,7 +99,7 @@ Saída JSON:
 - **`planos[]`** — match com confiança `alta` | `media` | `baixa` + `plano.linhas[]` para confirmação.
 - **`semMatch[]`** — créditos sem cliente/despesa identificados (tratar no modo unitário).
 
-> A skill **`cadastro-recebimento`** exige **confirmação Sim/Não por linha** antes de gravar. A tool PagBank **só planeja** — não grava em `cliente-despesas.json` nem no Rastreame.
+> A skill **`cadastro-recebimento`** exige **confirmação Sim/Não por linha** antes de gravar. A tool PagBank **só planeja** — não grava em `lanza.cliente_despesas` nem no Rastreame.
 
 ## Fluxo com a skill `cadastro-recebimento`
 

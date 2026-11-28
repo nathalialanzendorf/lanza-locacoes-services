@@ -1,5 +1,5 @@
 /**
- * Espelho Rastreame — opcional. A fonte da verdade é sempre database/ (Lanza).
+ * Espelho Rastreame — opcional. A fonte da verdade é sempre o banco Lanza (PostgreSQL).
  *
  * Prioridade: LANZA_RASTREAME_ESPELHO (env) > config/lanza_paths.json > default.
  */

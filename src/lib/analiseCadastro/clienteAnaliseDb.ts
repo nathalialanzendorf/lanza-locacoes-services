@@ -1,11 +1,11 @@
 /**
- * Tabela de achados da análise de cadastro por cliente (`database/cliente-analise.json`).
+ * Tabela de achados da análise de cadastro por cliente (`lanza.cliente_analise_registros`).
  *
  * Cada linha registra, de forma granular, **o que foi identificado** para um
  * cliente, **em qual site/fonte** e **quando**. Complementa:
- *   - `database/analise-cadastro.json` — histórico (1 registro por cpf+dia, com
+ *   - `lanza.triagens` — histórico (1 registro por cpf+dia, com
  *     resumo por fonte);
- *   - `database/clientes.json` (coluna `analiseCadastro`) — espelho do resultado.
+ *   - `lanza.clientes` (coluna `analiseCadastro`) — espelho do resultado.
  *
  * Chave natural: `cpf` + `fonte` + `dataConsulta` (1 linha por site por dia, por
  * CPF). Re-rodar no mesmo dia ATUALIZA a linha (idempotente).
@@ -64,7 +64,7 @@ export interface RegistroClienteAnalise {
   /** Quando (data da análise) e timestamp da consulta da fonte. */
   dataConsulta: string;
   consultadoEm: string | null;
-  /** Vínculo ao registro do histórico (analise-cadastro.json). */
+  /** Vínculo ao registro do histórico (lanza.triagens). */
   analiseId: string | null;
   cadastradoEm: string;
   atualizadoEm: string;
@@ -78,11 +78,11 @@ interface ClienteAnaliseDb {
 }
 
 const DEFAULT_DESCRICAO =
-  "Achados da análise de cadastro por cliente: o que foi identificado, em qual site/fonte e quando. 1 linha por cpf+fonte+dataConsulta. clienteId -> clientes.json; analiseId -> analise-cadastro.json. Dados sensíveis de terceiros — só com base legal registrada (LGPD).";
+  "Achados da análise de cadastro por cliente: o que foi identificado, em qual site/fonte e quando. 1 linha por cpf+fonte+dataConsulta. clienteId -> lanza.clientes; analiseId -> lanza.triagens. Dados sensíveis de terceiros — só com base legal registrada (LGPD).";
 
 const DEFAULT_SCHEMA: Record<string, string> = {
   id: "uuid",
-  clienteId: "uuid -> clientes.json (null se o CPF não está cadastrado)",
+  clienteId: "uuid -> lanza.clientes (null se o CPF não está cadastrado)",
   cpf: "CPF só dígitos (11)",
   cpfFormatado: "000.000.000-00",
   nome: "Nome civil consultado",
@@ -96,7 +96,7 @@ const DEFAULT_SCHEMA: Record<string, string> = {
   evidencia: "Caminho (relativo ao repo) de evidência (ex.: PDF da PF)",
   dataConsulta: "AAAA-MM-DD — quando a análise foi feita (chave com cpf+fonte)",
   consultadoEm: "ISO 8601 — timestamp da consulta da fonte",
-  analiseId: "id em analise-cadastro.json",
+  analiseId: "id em lanza.triagens",
   cadastradoEm: "ISO 8601",
   atualizadoEm: "ISO 8601",
 };

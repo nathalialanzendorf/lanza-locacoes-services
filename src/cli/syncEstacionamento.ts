@@ -31,7 +31,7 @@ export async function main(argv: string[]): Promise<void> {
     else if (a === "-h" || a === "--help") {
       console.log(`sync-estacionamento [--placa PLACA] [--dry-run] [--json arquivo.json]
 
-Grava ACT/avisos EM ABERTO do SigaPay em database/cliente-despesas.json
+Grava ACT/avisos EM ABERTO do SigaPay em lanza.cliente_despesas
 (categoria "Estacionamento"); chave EST-{id}.
 
 Modo offline (resposta capturada no DevTools):

@@ -92,7 +92,7 @@ export function main(argv: string[]): void {
           console.error(
             `Nenhuma infração em aberto para ${placa}` +
               (auto ? ` (auto ${auto})` : "") +
-              ". Rode sync-infracoes antes, ou confira cliente-despesas.json.",
+              ". Rode sync-infracoes antes, ou confira lanza.cliente_despesas.",
           );
           process.exit(1);
         }

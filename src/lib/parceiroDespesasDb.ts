@@ -67,7 +67,7 @@ type ParceiroDespesasDb = {
 
 const DEFAULT_SCHEMA: Record<string, string> = {
   id: "uuid (despesa)",
-  veiculoId: "uuid -> veiculos.json (null se placa não cadastrada)",
+  veiculoId: "uuid -> lanza.veiculos (null se placa não cadastrada)",
   placa: "Placa do veículo (ABC-1D23)",
   categoria: "Seguro | Rastreador | Manutenção | IPVA | Licenciamento | Outros",
   descricao: "Descrição do débito",
@@ -353,7 +353,7 @@ function sincronizarParceiroDespesaOnDb(
     if (exIdx >= 0) db.parceiroDespesas[exIdx] = ex;
     return {
       registro: ex,
-      aviso: veiculoId ? null : "placa não cadastrada em veiculos.json",
+      aviso: veiculoId ? null : "placa não cadastrada em lanza.veiculos",
       acao: "atualizado",
     };
   }
@@ -372,7 +372,7 @@ function sincronizarParceiroDespesaOnDb(
   db.parceiroDespesas.push(registro);
   return {
     registro,
-    aviso: veiculoId ? null : "placa não cadastrada em veiculos.json",
+    aviso: veiculoId ? null : "placa não cadastrada em lanza.veiculos",
     acao: "novo",
   };
 }

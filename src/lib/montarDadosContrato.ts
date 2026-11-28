@@ -168,7 +168,7 @@ function findClienteDbInList(
     const id = opts.clienteId.trim();
     const c = list.find((x) => x.id === id);
     if (!c) {
-      throw new Error(`Cliente id ${id} não encontrado em clientes.json — use cadastro-cliente.`);
+      throw new Error(`Cliente id ${id} não encontrado em lanza.clientes — use cadastro-cliente.`);
     }
     return c;
   }
@@ -179,7 +179,7 @@ function findClienteDbInList(
     const c = list.find((x) => normCpfDigits(x.cpf) === key);
     if (!c) {
       throw new Error(
-        `Cliente com CPF ${cpf} não encontrado em clientes.json — use cadastro-cliente.`,
+        `Cliente com CPF ${cpf} não encontrado em lanza.clientes — use cadastro-cliente.`,
       );
     }
     return c;
@@ -193,7 +193,7 @@ function findClienteDbInList(
     });
     if (matches.length === 0) {
       throw new Error(
-        `Cliente "${opts.nome}" não encontrado em clientes.json — use cadastro-cliente ou informe --cpf.`,
+        `Cliente "${opts.nome}" não encontrado em lanza.clientes — use cadastro-cliente ou informe --cpf.`,
       );
     }
     if (matches.length > 1) {

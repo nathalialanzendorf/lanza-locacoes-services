@@ -33,7 +33,7 @@ export type VeiculoPedagio = {
   raw: Record<string, unknown>;
 };
 
-/** Marca a partir de `marcaModelo` do veiculos.json ("VW/GOL 1.0" -> "VW"). */
+/** Marca a partir de `marcaModelo` do lanza.veiculos ("VW/GOL 1.0" -> "VW"). */
 export function marcaDeMarcaModelo(marcaModelo: string | undefined | null): string {
   const s = String(marcaModelo ?? "").trim();
   if (!s) return "";

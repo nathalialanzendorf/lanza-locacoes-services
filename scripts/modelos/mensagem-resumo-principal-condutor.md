@@ -28,7 +28,7 @@ Situação e ícone (a mesma legenda da mensagem):
 Regras:
 
 - Uma linha por placa, ordenada pelo nome do parceiro (aba da planilha `Principal condutor.xlsx`).
-- Placa sem hífen (FHG0B73). Marca/modelo como no cadastro de `database/veiculos.json`.
+- Placa sem hífen (FHG0B73). Marca/modelo como no cadastro de `lanza.veiculos`.
 - Nome do condutor como aparece no SENATRAN ou no app. Quando o histórico tiver outro nome para o mesmo condutor, marcar `- confirmar`.
 - Placas lidas só pelo app (Ana) aparecem no cabeçalho como "Lidas no app CNH Digital".
 - Seção "Sem indicacao" só para placas sem leitura ou sem condutor indicado. Não afirmar "não indicado" para placa sem consulta.

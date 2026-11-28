@@ -49,7 +49,7 @@ Accept: application/json, text/plain, */*
 
 ### Infrações
 
-- O endpoint devolve **apenas o resumo agregado**. Não há detalhe (auto, data de autuação, local). Quando há infrações (`total > 0`), o sync emite **aviso** para revisão manual — não grava em `cliente-despesas.json`.
+- O endpoint devolve **apenas o resumo agregado**. Não há detalhe (auto, data de autuação, local). Quando há infrações (`total > 0`), o sync emite **aviso** para revisão manual — não grava em `lanza.cliente_despesas`.
 
 ## TLS
 

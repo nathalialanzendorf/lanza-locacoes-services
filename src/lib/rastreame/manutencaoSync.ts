@@ -1,5 +1,5 @@
 /**
- * Push idempotente: parceiro-despesas.json → tela "Manutenção" do Rastreame.
+ * Push idempotente: lanza.parceiro_despesas → tela "Manutenção" do Rastreame.
  *
  * As despesas de parceiro/dono (Seguro, Rastreador, IPVA, Licenciamento,
  * Manutenção, etc.) são espelhadas como Manutenção no Rastreame. A base local

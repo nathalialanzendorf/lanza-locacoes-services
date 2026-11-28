@@ -210,7 +210,7 @@ function parseGerarArgs(argv: string[]): GerarFlags {
 }
 
 function printGerarUsage(acao: ModoContratoCli): void {
-  console.error(`Uso — ${acao} Word/PDF e registrar em contratos.json:
+  console.error(`Uso — ${acao} Word/PDF e registrar em lanza.contratos:
   cadastro-contrato ${acao} <dados.json>
   cadastro-contrato ${acao} --placa PLACA --cpf CPF --semana VALOR --caucao VALOR [opções]
 
@@ -346,10 +346,10 @@ async function cmdCriarOuRenovar(modo: ModoContratoCli, argv: string[]): Promise
   try {
     reg = registrarContrato(r.pasta);
     console.log(
-      `Contrato registrado: v${reg.versao} | ${reg.tipoContrato} | ${reg.diaPagamentoSemana ?? reg.diaPagamentoMes ?? "—"} | database/contratos.json`,
+      `Contrato registrado: v${reg.versao} | ${reg.tipoContrato} | ${reg.diaPagamentoSemana ?? reg.diaPagamentoMes ?? "—"} | lanza.contratos`,
     );
   } catch (e) {
-    console.error("[aviso] Não foi possível registrar em contratos.json:", (e as Error).message);
+    console.error("[aviso] Não foi possível registrar em lanza.contratos:", (e as Error).message);
   }
 
   if (reg) {
@@ -384,7 +384,7 @@ function cmdSincronizar(argv: string[]): void {
     console.error(`Uso:
   cadastro-contrato sincronizar <pasta-contrato> [--versao N]
 
-Lê Contrato*.docx e grava/atualiza database/contratos.json.
+Lê Contrato*.docx e grava/atualiza lanza.contratos.
 `);
     process.exit(1);
   }
@@ -424,7 +424,7 @@ async function cmdEncerrar(argv: string[]): Promise<void> {
   cadastro-contrato encerrar <pasta-contrato|--id uuid> \\
     --data DD/MM/AAAA --motivo devolvido|recuperado|troca [--quebra|--sem-quebra]
 
-Efetiva encerramento em database/contratos.json (use relatorio-encerramento-contrato antes para o acerto).
+Efetiva encerramento em lanza.contratos (use relatorio-encerramento-contrato antes para o acerto).
 "troca" não é quebra por padrão (gera novo contrato com outro veículo; caução transfere).
 `);
     process.exit(1);
@@ -475,7 +475,7 @@ function cmdExcluir(argv: string[]): void {
     console.error(`Uso:
   cadastro-contrato excluir <pasta-contrato|--id uuid>
 
-Remove o registro de database/contratos.json (não apaga a pasta Word).
+Remove o registro de lanza.contratos (não apaga a pasta Word).
 `);
     process.exit(1);
   }
@@ -503,8 +503,8 @@ Ações principais (obrigatório informar uma):
   encerrar       Efetiva encerramento (data, motivo, quebra)
 
 Auxiliares:
-  sincronizar    Re-lê pasta Word → contratos.json
-  excluir        Remove registro de contratos.json
+  sincronizar    Re-lê pasta Word → lanza.contratos
+  excluir        Remove registro de lanza.contratos
 
 Aliases: gerar → criar | registrar-contrato → sincronizar
 `);

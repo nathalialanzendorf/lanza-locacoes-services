@@ -53,7 +53,7 @@ function modeloComposto(d: DadosPlaca): string {
     .join(" ");
 }
 
-/** Dados do veículo (modelo, marca, ano, cor) de veiculos.json para o cadastro no portal. */
+/** Dados do veículo (modelo, marca, ano, cor) de lanza.veiculos para o cadastro no portal. */
 function dadosPlaca(placa: string): DadosPlaca | null {
   try {
     const v = loadVeiculosDb().veiculos.find((x) => x.placa && placasIguais(x.placa, placa)) as
@@ -90,7 +90,7 @@ const HELP = `pedagio-digital <subcomando> [opções]
   register --placa PLACA [--modelo M] [--marca M] [--ano A] [--cor C]
       Cadastra a placa no pedagiodigital.com. O portal só persiste o campo
       'modelo', então a tool o compõe como "MODELO MARCA ANO COR" (dados de
-      database/veiculos.json). Com --modelo explícito, usa o texto informado.
+      lanza.veiculos). Com --modelo explícito, usa o texto informado.
       Chamar após cadastro-veiculo em veículo NOVO.
 
   delete --placa PLACA [--dry-run]
@@ -101,7 +101,7 @@ const HELP = `pedagio-digital <subcomando> [opções]
       Lista as placas cadastradas na conta.
 
   conferir [--registrar]
-      Compara database/veiculos.json com as placas do portal e mostra as que
+      Compara lanza.veiculos com as placas do portal e mostra as que
       faltam cadastrar. Com --registrar, cadastra as faltantes (register).
 
   passagens --placa PLACA [--status aberto|pago|todos] [--json arquivo.json]
@@ -207,17 +207,17 @@ export async function main(argv: string[]): Promise<void> {
       const faltam = locais.filter((p) => !portalSet.has(compactPlaca(p)));
       const extras = portal.filter((v) => !localSet.has(compactPlaca(v.placa)));
 
-      console.log(`Local (veiculos.json): ${locais.length} | Portal: ${portal.length}`);
+      console.log(`Local (lanza.veiculos): ${locais.length} | Portal: ${portal.length}`);
       console.log(`Cadastradas no portal: ${locais.length - faltam.length}/${locais.length}`);
 
       if (faltam.length === 0) {
-        console.log("OK: todos os veículos do veiculos.json estão no pedagiodigital.com.");
+        console.log("OK: todos os veículos do lanza.veiculos estão no pedagiodigital.com.");
       } else {
         console.log(`\nFALTAM no portal (${faltam.length}):`);
         for (const p of faltam) console.log(`  ${formatPlacaHyphen(p)}`);
       }
       if (extras.length) {
-        console.log(`\nNo portal mas não em veiculos.json (${extras.length}):`);
+        console.log(`\nNo portal mas não em lanza.veiculos (${extras.length}):`);
         for (const v of extras) console.log(`  ${v.placa}${v.modelo ? ` (${v.modelo})` : ""}`);
       }
 
@@ -226,7 +226,7 @@ export async function main(argv: string[]): Promise<void> {
         for (const p of faltam) {
           const d = dadosPlaca(p);
           if (!d?.modelo) {
-            console.error(`  ${formatPlacaHyphen(p)}: sem modelo em veiculos.json (use register --modelo manual).`);
+            console.error(`  ${formatPlacaHyphen(p)}: sem modelo em lanza.veiculos (use register --modelo manual).`);
             continue;
           }
           const modelo = modeloComposto(d);

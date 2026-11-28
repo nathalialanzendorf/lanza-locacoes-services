@@ -1,11 +1,11 @@
 ---
 name: sync-veiculo
 description: >-
-  Syncs Rastreame rastreáveis (vehicles) with database/veiculos.json. Local DB
+  Syncs Rastreame rastreáveis (vehicles) with lanza.veiculos. Local DB
   is source of truth. Idempotent pull/push. Use for sync veículo, sync rastreáveis, veículos Rastreame.
 ---
 
-# Sync veículo — Rastreame ↔ veiculos.json
+# Sync veículo — Rastreame ↔ lanza.veiculos
 
 ## CLI
 

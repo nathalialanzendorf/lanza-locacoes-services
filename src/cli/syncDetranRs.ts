@@ -32,14 +32,14 @@ export async function main(argv: string[]): Promise<void> {
     else if (a === "-h" || a === "--help") {
       console.log(`sync-detran-rs [--placa PLACA] [--dry-run] [--delay-ms N] [--json arquivo.json]
 
-Sincroniza IPVA e Licenciamento do DETRAN RS (PROCERGS) → database/parceiro-despesas.json.
+Sincroniza IPVA e Licenciamento do DETRAN RS (PROCERGS) → lanza.parceiro_despesas.
 Processa apenas veículos ATIVOS com ufRegistro="RS". O endpoint do RS devolve só o
 RESUMO das infrações (sem detalhe por multa) — essas ficam como aviso para revisão manual.
 
   (sem args)                      sincroniza toda a frota RS
   --placa PLACA                   só esse veículo (precisa ter ufRegistro="RS")
   --json arquivo.json --placa P   processa um JSON salvo (sem chamar a API)
-  --dry-run                       não grava parceiro-despesas.json
+  --dry-run                       não grava lanza.parceiro_despesas
 
 Variáveis de ambiente do utilizador: DETRAN_RS_AUTH (Bearer), DETRAN_RS_USER_ID (X-User-Id).
 TLS interceptado nesta rede: defina DETRAN_RS_TLS_INSECURE=1.
@@ -66,7 +66,7 @@ TLS interceptado nesta rede: defina DETRAN_RS_TLS_INSECURE=1.
 
   console.log(
     dryRun
-      ? "[dry-run] Sincronizando DETRAN RS (sem gravar parceiro-despesas.json)..."
+      ? "[dry-run] Sincronizando DETRAN RS (sem gravar lanza.parceiro_despesas)..."
       : "Sincronizando IPVA/Licenciamento DETRAN RS...",
   );
   const results = await sincronizarFrotaDetranRs({ dryRun, delayMs });

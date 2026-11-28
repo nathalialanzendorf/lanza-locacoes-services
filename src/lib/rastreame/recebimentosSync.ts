@@ -1,5 +1,5 @@
 /**
- * Sincronização bidirecional: Gastos Gerais (Rastreame, todos os tipos) ↔ cliente-despesas.json.
+ * Sincronização bidirecional: Gastos Gerais (Rastreame, todos os tipos) ↔ lanza.cliente_despesas.
  * A base local é fonte da verdade; alterações locais replicam no Rastreame.
  */
 import { loadClientesDb } from "../clientesDb.js";

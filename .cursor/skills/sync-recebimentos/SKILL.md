@@ -1,14 +1,14 @@
 ---
 name: sync-recebimentos
 description: >-
-  Syncs Rastreame Gastos Gerais (OUTROS) with database/cliente-despesas.json.
+  Syncs Rastreame Gastos Gerais (OUTROS) with lanza.cliente_despesas.
   Local DB is source of truth. Idempotent pull/push. Use for sync recebimentos,
   gastos gerais, cliente-despesas Rastreame.
 ---
 
-# Sync recebimentos — Rastreame ↔ cliente-despesas.json
+# Sync recebimentos — Rastreame ↔ lanza.cliente_despesas
 
-Sincroniza **Gastos Gerais** (tipo `OUTROS`) do Rastreame com `database/cliente-despesas.json`.
+Sincroniza **Gastos Gerais** (tipo `OUTROS`) do Rastreame com `lanza.cliente_despesas`.
 
 ## CLI
 

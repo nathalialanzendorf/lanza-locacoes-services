@@ -11,13 +11,13 @@ description: >-
 
 Calcula o **acerto** de um contrato: multas, parcelas em aberto, diárias de atraso, retenção de caução e saldo final.
 
-**Só o contrato vigente:** último `Contrato*.docx` na pasta (maior `vN`) e, se existir em `contratos.json`, a maior `versao` do par locatário+veículo. Renovações anteriores não entram no cálculo.
+**Só o contrato vigente:** último `Contrato*.docx` na pasta (maior `vN`) e, se existir em `lanza.contratos`, a maior `versao` do par locatário+veículo. Renovações anteriores não entram no cálculo.
 
-**Não grava** em `database/contratos.json`. Para efetivar encerramento → skill **cadastro-contrato** (`encerrar`).
+**Não grava** em `lanza.contratos`. Para efetivar encerramento → skill **cadastro-contrato** (`encerrar`).
 
 **Idempotência:** skill só leitura — reexecutar gera o mesmo relatório; não altera bases.
 
-> **Veículos particulares** (`"particular": true` em `veiculos.json`) não têm contrato de locação — `calcularEncerramentoContrato` recusa essas placas.
+> **Veículos particulares** (`"particular": true` em `lanza.veiculos`) não têm contrato de locação — `calcularEncerramentoContrato` recusa essas placas.
 
 ## Quando usar
 
@@ -65,7 +65,7 @@ Action Cursor: **`/relatorios/encerramento-contrato`** (`.cursor/commands/relato
 - **Conteúdo mínimo:** cabeçalho (cliente, placa, início → fim, encerramento, dias de locação); cartão de destaque com o **Saldo caução**; tabelas com subtotals (omitir vazias); linha **Quebra de contrato (retenção R$ …) — retenção proporcional…** (sem título de secção, antes dos totais); totais e avisos.
 - O layout de **cobrança** (`templates/canvas/cobranca.layout.tsx`) foi copiado deste e é **independente** — alterações num não afetam o outro.
 - Sem slop (sem gradiente, emoji, sombra); rótulos claros com `R$` nos valores.
-- **Sem legenda de fonte** no canvas (não incluir linha tipo “Fonte: cliente-despesas.json …”).
+- **Sem legenda de fonte** no canvas (não incluir linha tipo “Fonte: lanza.cliente_despesas …”).
 - Ao terminar, mencione o canvas com link markdown para o caminho do `.canvas.tsx`.
 
 Exemplo `entrada.json`:
@@ -84,14 +84,14 @@ Exemplo `entrada.json`:
 
 1. Validar multas e semanas com o operador.
 2. **Efetivar encerramento:** `cadastro-contrato encerrar` com `--data`, `--motivo devolvido|recuperado`, `--quebra` se aplicável.
-3. Marcar multas quitadas em `cliente-despesas.json`; lançamentos Rastreame via **cadastro-recebimento**.
+3. Marcar multas quitadas em `lanza.cliente_despesas`; lançamentos Rastreame via **cadastro-recebimento**.
 
 ## Fórmulas
 
 | Item | Cálculo |
 |------|---------|
 | **Diária** | valor semanal ÷ 7 |
-| **Multas** | `cliente-despesas.json`, categoria Infração, não pagas, no período |
+| **Multas** | `lanza.cliente_despesas`, categoria Infração, não pagas, no período |
 | **Parcelas em aberto** | Vencimentos semanais não listados em `semanasPagas` |
 | **Retenção caução** | caução × (diasRestantes ÷ prazoDias) |
 | **Saldo** | caução − total débitos |
@@ -104,7 +104,7 @@ Detalhes: `reference.md` nesta pasta.
 
 - **cadastro-contrato** — gerar contrato e **efetivar** encerramento no database.
 - **cadastro-recebimento** — parcelas pagas.
-- **sync-infracoes** — multas em `cliente-despesas.json` (skill + tool DETRAN).
+- **sync-infracoes** — multas em `lanza.cliente_despesas` (skill + tool DETRAN).
 
 ## Alias legado
 

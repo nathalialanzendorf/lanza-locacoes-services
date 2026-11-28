@@ -35,7 +35,7 @@ export async function main(argv: string[]): Promise<void> {
     else if (a === "-h" || a === "--help") {
       console.log(`sync-pedagios [--placa PLACA] [--dry-run] [--json arquivo.json] [--normalizar-titulos]
 
-Grava as passagens EM ABERTO do pedagiodigital.com em database/cliente-despesas.json
+Grava as passagens EM ABERTO do pedagiodigital.com em lanza.cliente_despesas
 (categoria "Pedágio"); título: Pagamento pedágio dd/mm/aaaa HH:mm.
 Ao final (ou com --normalizar-titulos), faz push para o Rastreame via sync-gastos-gerais.
 
@@ -49,7 +49,7 @@ Modo offline (resposta já capturada no DevTools → Response → Save):
 Variáveis de ambiente do utilizador: PEDAGIO_DIGITAL_COOKIE + PEDAGIO_DIGITAL_CSRF
 (sessão capturada no DevTools) ou PEDAGIO_DIGITAL_LOGIN + PEDAGIO_DIGITAL_SENHA.
 
-Sem --placa: percorre todas as placas ativas em database/veiculos.json.
+Sem --placa: percorre todas as placas ativas em lanza.veiculos.
 `);
       return;
     }
@@ -85,7 +85,7 @@ Sem --placa: percorre todas as placas ativas em database/veiculos.json.
 
   console.log(
     dryRun
-      ? "[dry-run] Processando pedágios da frota (sem gravar cliente-despesas.json)..."
+      ? "[dry-run] Processando pedágios da frota (sem gravar lanza.cliente_despesas)..."
       : "Sincronizando pedágios em aberto (pedagiodigital.com)...",
   );
   const results = jsonIn

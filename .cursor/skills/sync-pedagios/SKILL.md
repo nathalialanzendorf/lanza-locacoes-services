@@ -2,14 +2,14 @@
 name: sync-pedagios
 description: >-
   Consulta passagens de pedágio em aberto no pedagiodigital.com por placa e grava em
-  database/cliente-despesas.json (categoria Pedágio), com vínculo de cliente igual ao das
+  lanza.cliente_despesas (categoria Pedágio), com vínculo de cliente igual ao das
   infrações e espelho em Gastos Gerais do Rastreame. Usa a tool .cursor/tools/pedagio-digital/.
   Use when syncing pedágios, pedagiodigital, passagens em aberto, or cobrança de pedágio do locatário.
 ---
 
-# Sync pedágios — pedagiodigital.com → cliente-despesas.json
+# Sync pedágios — pedagiodigital.com → lanza.cliente_despesas
 
-Skill de **negócio**: trazer as **passagens de pedágio em aberto** do **pedagiodigital.com** para `database/cliente-despesas.json` (categoria `Pedágio`), para cobrança do locatário, e replicar no Rastreame como qualquer despesa de cliente.
+Skill de **negócio**: trazer as **passagens de pedágio em aberto** do **pedagiodigital.com** para `lanza.cliente_despesas` (categoria `Pedágio`), para cobrança do locatário, e replicar no Rastreame como qualquer despesa de cliente.
 
 > **Tipo no Rastreame:** categoria `Pedágio` / `Estacionamento` → `PEDAGIO` (ver de-para canônico em [`.cursor/tools/rastreame/README.md`](../../tools/rastreame/README.md)).
 
@@ -30,11 +30,11 @@ Skill de **negócio**: trazer as **passagens de pedágio em aberto** do **pedagi
 
 O **vínculo do cliente é o mesmo das infrações**: condutor inferido pelo contrato ativo na placa **na data/hora da passagem** (`condutorId` + `condutorContrato`), gravado com **`condutorConfirmado: false`** (a "tag confirmação") até o utilizador confirmar.
 
-**Movimentação (`locacoes.json`):** além do período do contrato, considera **reserva** — passagem na placa substituta com `substituiPlaca` vigente na data/hora vincula ao **contrato do veículo principal** em manutenção (skill **cadastro-movimentacao**). Manter `manutencao` + `reserva` cadastrados antes do sync.
+**Movimentação (`lanza.locacoes`):** além do período do contrato, considera **reserva** — passagem na placa substituta com `substituiPlaca` vigente na data/hora vincula ao **contrato do veículo principal** em manutenção (skill **cadastro-movimentacao**). Manter `manutencao` + `reserva` cadastrados antes do sync.
 
 ## Apenas veículos ativos
 
-A sincronização (frota e conferência) considera **somente veículos ativos** (`ativo !== false` em `veiculos.json`). Veículos inativos/vendidos são ignorados — não cadastrar nem sincronizar pedágios deles. (Mesma regra das skills `sync-veiculo` e `sync-cliente`.)
+A sincronização (frota e conferência) considera **somente veículos ativos** (`ativo !== false` em `lanza.veiculos`). Veículos inativos/vendidos são ignorados — não cadastrar nem sincronizar pedágios deles. (Mesma regra das skills `sync-veiculo` e `sync-cliente`.)
 
 ## Fluxo do agente
 
@@ -75,7 +75,7 @@ Cadastrar placa nova no portal (após cadastro-veiculo): `npx tsx src/run.ts ped
 
 ## Destino
 
-- **Ficheiro:** `database/cliente-despesas.json`
+- **Tabela:** `lanza.cliente_despesas`
 - **Chave:** `autoInfracao` = `PED-<id da passagem>`
 - **Campos:** `origem: pedagio-digital`, `categoria: Pedágio`, `situacao: "Em aberto"`, `rastreameTipo: PEDAGIO`.
 
@@ -96,7 +96,7 @@ Detalhes de campos e mapeamento: [reference.md](reference.md) e `.cursor/tools/p
 
 ## Skills relacionadas
 
-- **sync-infracoes** — mesmo destino (`cliente-despesas.json`) e mesmo vínculo de condutor; categoria `Infração`.
+- **sync-infracoes** — mesmo destino (`lanza.cliente_despesas`) e mesmo vínculo de condutor; categoria `Infração`.
 - **sync-recebimentos** (skill) — faz o push do registro `Pedágio` para o Rastreame via comando `sync-gastos-gerais`.
 - **cadastro-veiculo** — cadastrar a placa no portal (`pedagio-digital register`) em veículo novo.
 - **relatorio-encerramento-contrato** — consome pedágios em aberto do locatário.

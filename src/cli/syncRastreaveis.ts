@@ -1,5 +1,5 @@
 /**
- * Sincroniza rastreáveis (Rastreame) ↔ database/veiculos.json.
+ * Sincroniza rastreáveis (Rastreame) ↔ lanza.veiculos.
  *
  * Uso:
  *   npx tsx src/run.ts sync-rastreaveis [--dry-run] [--pull-only] [--push-only] [--force-pull] [--fipe]
@@ -13,15 +13,15 @@ export async function main(argv: string[]): Promise<void> {
 
 Opções:
   --dry-run      Simula sem gravar local nem chamar POST/PUT no Rastreame
-  --pull-only    Só importa do Rastreame → veiculos.json
-  --push-only    Só exporta veiculos.json → Rastreame
+  --pull-only    Só importa do Rastreame → lanza.veiculos
+  --push-only    Só exporta lanza.veiculos → Rastreame
   --force-pull   Sobrescreve local mesmo se editado após última sync
   --fipe         (legado) Resolver FIPE após o pull — prefira sync-fipe
 
 Por defeito: push (local → Rastreame) e pull (Rastreame → local).
 FIPE é sync separado: npx tsx src/run.ts sync-fipe
 
-veiculos.json é fonte da verdade; veículo ausente no Rastreame é inativado localmente.
+lanza.veiculos é fonte da verdade; veículo ausente no Rastreame é inativado localmente.
 
 Requer RASTREAME_AUTH ou RASTREAME_LOGIN+RASTREAME_SENHA nas variáveis de ambiente do utilizador.
 `);

@@ -1,13 +1,13 @@
 ---
 name: cadastro-veiculo
 description: >-
-  CRUD vehicles from CRLV in database/veiculos.json with FIPE and owner link.
+  CRUD vehicles from CRLV in lanza.veiculos with FIPE and owner link.
   Use when registering, editing, or removing a vehicle, CRLV, or placa.
 ---
 
 # Cadastro de veículo — CRLV (PDF/imagem)
 
-Skill para **cadastrar, editar e excluir** veículos em `database/veiculos.json` + vínculo em `parceiro-veiculo.json`.
+Skill para **cadastrar, editar e excluir** veículos em `lanza.veiculos` + vínculo em `lanza.parceiro_veiculo_vinculos`.
 
 ## Operações
 
@@ -15,12 +15,12 @@ Skill para **cadastrar, editar e excluir** veículos em `database/veiculos.json`
 |----------|------|
 | **Cadastrar** | CRLV → `merge-veiculo` |
 | **Editar** | Novo JSON → `merge-veiculo` (mesma placa) ou `atualizar-fipe-veiculos` |
-| **Excluir** | Remover de `veiculos.json` (confirmar; verificar contratos ativos) |
+| **Excluir** | Remover de `lanza.veiculos` (confirmar; verificar contratos ativos) |
 
 ## Fonte e destino
 
 - **Arquivo:** PDF/imagem do CRLV (Read / visão). **Procurar primeiro** em `documentosRaiz` em `config/lanza_paths.json` (padrão `D:\Dropbox\Aluguel Carros`); em seguida pastas típicas de Downloads.
-- **Destino:** `database/veiculos.json` (array `veiculos`). **`id`** = **uuid**; chave natural: **`placa`**. O comando `merge-veiculo` (TypeScript) define `id` ao gravar.
+- **Destino:** tabela `lanza.veiculos`. **`id`** = **uuid**; chave natural: **`placa`**. O comando `merge-veiculo` (TypeScript) define `id` ao gravar.
 
 ## Campos a extrair do CRLV
 
@@ -54,7 +54,7 @@ npx tsx src/run.ts fipe anos 44 7201 2021
 npx tsx src/run.ts fipe valor 44 7201 2021-5
 ```
 
-### Atualizar FIPE em lote (`veiculos.json`)
+### Atualizar FIPE em lote (`lanza.veiculos`)
 
 ```bash
 npx tsx src/run.ts atualizar-fipe-veiculos
@@ -65,7 +65,7 @@ O script escolhe marca/modelo/ano com base em **`marcaModelo`**, **`anoModelo`**
 
 ### Sincronizar dados do CRLV (PDF nas pastas)
 
-PDFs nomeados pela **placa sem hífen** (ex.: `MLN0B87.pdf`) em qualquer subpasta de **`documentosRaiz`** (`config/lanza_paths.json`, ex.: `D:\Dropbox\Aluguel Carros\Ana - FORD FIESTA 2013-2014\`) ou em `veiculos/` na raiz do repo são lidos e os campos **`marcaModelo`**, **`anoModelo`**, **`chassi`**, **`renavam`** e **`cor`** em `database/veiculos.json` são atualizados quando o texto do PDF bate com os rótulos do CRLV.
+PDFs nomeados pela **placa sem hífen** (ex.: `MLN0B87.pdf`) em qualquer subpasta de **`documentosRaiz`** (`config/lanza_paths.json`, ex.: `D:\Dropbox\Aluguel Carros\Ana - FORD FIESTA 2013-2014\`) ou em `veiculos/` na raiz do repo são lidos e os campos **`marcaModelo`**, **`anoModelo`**, **`chassi`**, **`renavam`** e **`cor`** em `lanza.veiculos` são atualizados quando o texto do PDF bate com os rótulos do CRLV.
 
 Dependência: `npm install` na raiz do repositório (pacote **`pdf-parse`**).
 
@@ -79,7 +79,7 @@ CRLV **escaneado** (imagem) pode não ter texto extraível; nesse caso use OCR o
 
 ## Proprietário
 
-Perguntar: parceiro existente (`database/parceiros.json`, **`id`** uuid) ou nome novo (gera `id` uuid automaticamente).
+Perguntar: parceiro existente (`lanza.parceiros`, **`id`** uuid) ou nome novo (gera `id` uuid automaticamente).
 
 ## Veículo particular (regra Nivus / ICZ-2H47)
 
@@ -101,7 +101,7 @@ Montar objeto `veiculo` (sem `id`) + nome do proprietário em JSON temporário, 
 npx tsx src/run.ts merge-veiculo caminho/veiculo_tmp.json "Nome do Proprietario"
 ```
 
-O script deduplica por **placa**, atualiza `parceiros.json` se necessário e recria o vínculo em `parceiro-veiculo.json`. **Em veículo novo** (`cadastrado`, não atualização por placa), após gravar, chama automaticamente a sincronização FIPE (`atualizar-fipe-veiculos --placa …`) no mesmo processo para preencher/atualizar `fipe`, `fipeCodigo`, `fipeModelo`, `fipeValor` e `fipeReferencia`. Se a API falhar, aparece aviso no console; corrija dados ou `EXTRAS_BY_PLACA` e rode `atualizar-fipe-veiculos` manualmente.
+O script deduplica por **placa**, atualiza `lanza.parceiros` se necessário e recria o vínculo em `lanza.parceiro_veiculo_vinculos`. **Em veículo novo** (`cadastrado`, não atualização por placa), após gravar, chama automaticamente a sincronização FIPE (`atualizar-fipe-veiculos --placa …`) no mesmo processo para preencher/atualizar `fipe`, `fipeCodigo`, `fipeModelo`, `fipeValor` e `fipeReferencia`. Se a API falhar, aparece aviso no console; corrija dados ou `EXTRAS_BY_PLACA` e rode `atualizar-fipe-veiculos` manualmente.
 
 ### Cadastrar placa no Pedágio Digital (veículo novo)
 
@@ -111,11 +111,11 @@ Em **veículo novo**, cadastrar também a placa no **pedagiodigital.com** (tool 
 npx tsx src/run.ts pedagio-digital register --placa ABC1D23
 ```
 
-O portal só guarda o campo `modelo`, então a tool o **compõe** com modelo+marca+ano+cor (ex.: `"GOL 1.0 VOLKSWAGEN 2013 PRATA"`), lidos de `veiculos.json`. Overrides: `--modelo` (texto literal), `--marca`, `--ano`, `--cor`. Requer `PEDAGIO_DIGITAL_COOKIE` e `PEDAGIO_DIGITAL_CSRF` (variáveis de ambiente do utilizador).
+O portal só guarda o campo `modelo`, então a tool o **compõe** com modelo+marca+ano+cor (ex.: `"GOL 1.0 VOLKSWAGEN 2013 PRATA"`), lidos de `lanza.veiculos`. Overrides: `--modelo` (texto literal), `--marca`, `--ano`, `--cor`. Requer `PEDAGIO_DIGITAL_COOKIE` e `PEDAGIO_DIGITAL_CSRF` (variáveis de ambiente do utilizador).
 
 ### Excluir placa do Pedágio Digital (ao inativar veículo)
 
-Sempre que um veículo for **inativado** (`ativo: false` em `veiculos.json`), **excluir** a placa do pedagiodigital.com — não cobramos pedágio de veículo fora de locação:
+Sempre que um veículo for **inativado** (`ativo: false` em `lanza.veiculos`), **excluir** a placa do pedagiodigital.com — não cobramos pedágio de veículo fora de locação:
 
 ```bash
 npx tsx src/run.ts pedagio-digital delete --placa ABC1D23

@@ -11,7 +11,7 @@ import {
 import { CategoriaMovimentacao } from "../lib/domain/categoriaMovimentacao.js";
 import { loadParceirosEVinculos, mapaParceiroPorVeiculo } from "../lib/parceirosVinculosDb.js";
 
-const HELP = `locacoes | movimentacao — skill cadastro-movimentacao (database/locacoes.json)
+const HELP = `locacoes | movimentacao — skill cadastro-movimentacao (lanza.locacoes)
 
 locacoes <add|listar|excluir|sugerir> [opções]
 
@@ -23,7 +23,7 @@ locacoes <add|listar|excluir|sugerir> [opções]
             --inicio DD/MM/AAAA        (obrigatório)
             --fim DD/MM/AAAA           (vazio = em aberto/vigente)
             --condutor "Nome|CPF|id"   (cliente; opcional p/ reserva/manutenção)
-            --contrato <uuid>          (vincula a contratos.json)
+            --contrato <uuid>          (vincula a lanza.contratos)
             --tipo diaria|semanal|mensal   (obrigatório quando situacao=locado)
             --cobrado N                (valor por unidade cobrado do cliente)
             --pago N                   (valor por unidade repassado ao parceiro)
@@ -183,7 +183,7 @@ function sugerir(argv: string[]): void {
     }
   }
   console.log(
-    "\nValores (por valorPago) são SUGESTÃO a partir de locacoes.json — validar com o utilizador antes de montar a entrada do relatório.",
+    "\nValores (por valorPago) são SUGESTÃO a partir de lanza.locacoes — validar com o utilizador antes de montar a entrada do relatório.",
   );
 }
 

@@ -16,7 +16,7 @@ Calcula o acerto (multas, parcelas, pedágios, retenção de caução, saldo) e 
 | Parâmetro | Significado |
 |---|---|
 | **cliente** ou **pasta** | Nome do locatário (busca pasta) ou caminho `DD.MM.AAAA - Nome` |
-| **data** (opcional) | Encerramento `DD/MM/AAAA` — se omitida, usar a do `contratos.json` ou perguntar |
+| **data** (opcional) | Encerramento `DD/MM/AAAA` — se omitida, usar a do `lanza.contratos` ou perguntar |
 
 ## Saída
 
@@ -27,7 +27,7 @@ Gravado em `relatorios/_tmp/encerramento-contrato/`:
 
 ## Fluxo
 
-1. Localizar pasta do contrato vigente (`contratos.json` + Dropbox).
+1. Localizar pasta do contrato vigente (`lanza.contratos` + Dropbox).
 2. Rodar CLI com JSON de entrada (`fonteDebitos: abertos-db`, `incluirInfracoesCliente: true`) quando houver débitos no Rastreame.
 3. Validar totais com o operador.
 4. **Sempre** criar canvas com `node scripts/gen-encerramento-canvas.mjs` a partir do JSON sidecar (layout em `templates/canvas/encerramento.layout.tsx`).

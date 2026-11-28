@@ -57,7 +57,7 @@ De-para do **Tipo** (Gastos Gerais do Rastreame):
 ### 1. Identificar motorista e rastreável
 
 - **`motorista.key`** e **`rastreavel.key`**: capturar na UI ao editar um gasto existente (DevTools → Network) ou via listagem.
-- Cruzar com `database/clientes.json` / contrato / veículo quando ajudar a confirmar o par correto.
+- Cruzar com `lanza.clientes` / contrato / veículo quando ajudar a confirmar o par correto.
 
 ### 2. Levantar débitos em aberto (opcional)
 

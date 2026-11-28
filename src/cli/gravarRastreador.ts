@@ -1,5 +1,5 @@
 /**
- * Lança o rastreador fixo mensal em parceiro-despesas.json (todos os veículos cadastrados).
+ * Lança o rastreador fixo mensal em lanza.parceiro_despesas (todos os veículos cadastrados).
  * Faz parte da skill cadastro-despesa — grava só localmente (não é um sync).
  *
  * Regra: R$ 50,00 — vencimento dia 10. Idempotente (placa + competência).
@@ -16,7 +16,7 @@ export function main(argv: string[]): void {
     console.log(`Uso:
   gravar-rastreador [--desde MM/AAAA] [--ate MM/AAAA] [--dry-run]   (alias: sync-rastreador)
 
-Regra fixa (todos os veículos em veiculos.json):
+Regra fixa (todos os veículos em lanza.veiculos):
   valor: R$ ${RASTREADOR_VALOR_PADRAO.toFixed(2)} por mês
   data: dia ${RASTREADOR_DIA_PADRAO} da competência
   origem: rastreador-fixo/{PLACA}/{MM-AAAA} (dedupe)

@@ -48,7 +48,7 @@ A entidade devolvida por `Placa/list` tem `marca`/`ano`/`cor`, mas o `register`
 
 ➡️ Por isso a tool **concatena** as infos no único campo que persiste:
 `modelo = "MODELO MARCA ANO COR"` (ex.: `"GOL 1.0 VOLKSWAGEN 2013 PRATA"`), a partir de
-`modelo`/`marca`/`ano`(ou 1ª parte de `anoModelo`)/`cor` do `veiculos.json`.
+`modelo`/`marca`/`ano`(ou 1ª parte de `anoModelo`)/`cor` do `lanza.veiculos`.
 
 ```json
 { "placa": "AVU6740", "modelo": "GOL 1.0 VOLKSWAGEN 2013 PRATA", "cdStatus": true, "blPlacaInternacional": false }
@@ -62,7 +62,7 @@ A entidade devolvida por `Placa/list` tem `marca`/`ano`/`cor`, mas o `register`
 Exclui a placa da conta. **`POST` sem corpo** (`content-length: 0`); o `id` é o
 `idUsuarioPlaca` que vem em `Placa/list` (a tool resolve placa → id sozinha).
 
-➡️ **Regra:** ao **inativar** um veículo no `database/veiculos.json` (`ativo: false`),
+➡️ **Regra:** ao **inativar** um veículo no `lanza.veiculos` (`ativo: false`),
 excluí-lo do Pedágio — não cobramos pedágio de veículo fora de locação.
 
 - CLI: `pedagio-digital delete --placa PLACA [--dry-run]`.
@@ -85,7 +85,7 @@ O normalizador procura, por ordem, vários nomes possíveis:
 | praça | `praca`, `pracaPedagio`, `dsPraca`, `nomePraca`, `concessionaria` |
 | status | `status`, `situacao`, `dsStatus`, `statusPagamento`, `stPagamento` (+ flags `pago`/`blPago`/…) |
 
-Em aberto = status com `aberto|pendente|devedor|não pago|atrasado` (ou flag `pago=false`). A chave natural do débito em `cliente-despesas.json` é **`PED-<id>`**.
+Em aberto = status com `aberto|pendente|devedor|não pago|atrasado` (ou flag `pago=false`). A chave natural do débito em `lanza.cliente_despesas` é **`PED-<id>`**.
 
 ## Login por CPF + senha (`POST /bff/login`)
 

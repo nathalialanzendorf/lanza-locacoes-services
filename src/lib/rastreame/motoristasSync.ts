@@ -1,5 +1,5 @@
 /**
- * Sincronização bidirecional: motoristas (Rastreame) ↔ database/clientes.json.
+ * Sincronização bidirecional: motoristas (Rastreame) ↔ lanza.clientes.
  * A base local é fonte da verdade; alterações locais replicam no Rastreame.
  */
 import {

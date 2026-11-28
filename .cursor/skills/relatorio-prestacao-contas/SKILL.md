@@ -2,32 +2,32 @@
 name: relatorio-prestacao-contas
 description: >-
   Builds the monthly partner/vehicle accountability report from
-  database/parceiro-despesas.json, with fixed tracker charge and insurance validation.
+  lanza.parceiro_despesas, with fixed tracker charge and insurance validation.
   Use when the user asks for prestação de contas, relatório mensal parceiro,
   or arquivo em prestação de contas.
 ---
 
 # Relatório de Prestação de Contas Mensal
 
-Gera o **relatório mensal** por veículo e consolidado por parceiro. Gastos em `database/parceiro-despesas.json`; ganho, devido do mês anterior e desconto de manutenção vêm das perguntas. Formato alinhado a `templates/prestacao-contas/Prestação contas parceiro.txt`.
+Gera o **relatório mensal** por veículo e consolidado por parceiro. Gastos em `lanza.parceiro_despesas`; ganho, devido do mês anterior e desconto de manutenção vêm das perguntas. Formato alinhado a `templates/prestacao-contas/Prestação contas parceiro.txt`.
 
 **Idempotência:** skill só leitura (gera `.txt`); dados idempotentes vêm de **sync-seguro**, **cadastro-despesa** (`gravar-rastreador`), etc. — ver [`_idempotencia.md`](../_idempotencia.md).
 
 ## Regras fixas
 
-1. **Sempre perguntar o escopo:** um **parceiro**, uma **placa** ou a **frota toda**. Por defeito **excluir da prestação** a frota própria do **Felipe** (veículos que lhe estão vinculados em `parceiro-veiculo.json`), salvo se o utilizador pedir para incluir.
+1. **Sempre perguntar o escopo:** um **parceiro**, uma **placa** ou a **frota toda**. Por defeito **excluir da prestação** a frota própria do **Felipe** (veículos que lhe estão vinculados em `lanza.parceiro_veiculo_vinculos`), salvo se o utilizador pedir para incluir.
 2. **Pré-requisito:** seguro do mês importado (**sync-seguro** a partir dos PDFs em `seguroComprovantesDir`), exceto parceiros sem seguro: **Luiz Paulo, Jhonny, Baiano** (não exigir boleto nem avisar falta para eles).
 3. **Rastreador fixo:** **R$ 50,00** no **dia 10** da competência. Correr **`gravar-rastreador`** (skill **cadastro-despesa**) antes do relatório; o `montar-relatorio` só completa se faltar entrada no veículo/mês.
 4. **Defaults de ganho:** semanal **R$ 500** e diária **R$ 71,42** (500÷7); sugerir **4 semanas = R$ 2.000**.
 5. **William / PWH-3A45 (Doblo):** ganho mensal fixo **R$ 1.100** (não perguntar semanas).
 6. Veículos do **Felipe** (frota própria) **não entram** na prestação para parceiros, salvo instrução em contrário.
-7. **Todos os veículos entram** no relatório de despesas — **tanto os de locação quanto os particulares** (`"particular": true` em `veiculos.json`, ex.: Nivus RYC-7C32, Baja Bugg ICZ-2H47). Diferença para o particular: **não** recebe o **rastreador fixo** automático (não é veículo de locação) e o **ganho** normalmente é **R$ 0** (não está locado); o relatório lista apenas os gastos do veículo.
+7. **Todos os veículos entram** no relatório de despesas — **tanto os de locação quanto os particulares** (`"particular": true` em `lanza.veiculos`, ex.: Nivus RYC-7C32, Baja Bugg ICZ-2H47). Diferença para o particular: **não** recebe o **rastreador fixo** automático (não é veículo de locação) e o **ganho** normalmente é **R$ 0** (não está locado); o relatório lista apenas os gastos do veículo.
 8. **IPVA / Licenciamento (DETRAN):** ver secção própria abaixo — sempre **perguntar ao utilizador com seletor** antes de incluir.
 9. **Despesas vencidas viram lembrete:** IPVA/Licenciamento **já vencidos** (vencimento antes do início do período) e **ainda sem baixa** reaparecem automaticamente numa secção **"⚠️ Pendências vencidas (lembrete)"** por veículo — **apenas informativo, NÃO somado** ao total do mês (o saldo real continua via *Devido mês anterior*). Some quando o débito recebe **baixa**. Ver secção **Baixa / pendências vencidas**.
 
 ## IPVA e Licenciamento
 
-O sync DETRAN (**sync-ipva-licenciamento**) grava em `parceiro-despesas.json` **todas as formas do mesmo IPVA**: a **cota única** *e* as **3 parcelas** (1ª/2ª/3ª), por vencimento. **São alternativas do mesmo imposto** — nunca somar cota única + parcelas (duplicaria o valor).
+O sync DETRAN (**sync-ipva-licenciamento**) grava em `lanza.parceiro_despesas` **todas as formas do mesmo IPVA**: a **cota única** *e* as **3 parcelas** (1ª/2ª/3ª), por vencimento. **São alternativas do mesmo imposto** — nunca somar cota única + parcelas (duplicaria o valor).
 
 Antes de incluir IPVA/Licenciamento no relatório, **sempre usar seletor**, por veículo que tenha esses débitos na competência:
 
@@ -49,7 +49,7 @@ Montar o `entrada.json` já com as opções escolhidas (no IPVA: cota única **o
 
 ## Baixa / pendências vencidas
 
-Para um débito **vencido** (IPVA/Licenciamento) parar de aparecer como lembrete, dar **baixa** quando for pago/resolvido. Há **duas formas** (ambas escrevem o campo `baixa` em `parceiro-despesas.json`):
+Para um débito **vencido** (IPVA/Licenciamento) parar de aparecer como lembrete, dar **baixa** quando for pago/resolvido. Há **duas formas** (ambas escrevem o campo `baixa` em `lanza.parceiro_despesas`):
 
 1. **Manual** (skill **cadastro-despesa**):
 
@@ -76,9 +76,9 @@ Regras do lembrete (`montar-relatorio`):
 
 Para cada veículo, confirmar se ficou locado o mês todo, devolução em data X, ou parado. **Sugestão:** inferir de pastas `DD.MM.AAAA - cliente` em `contratosDir` (`config/lanza_paths.json`, padrão `D:\Dropbox\Aluguel Carros`) e cláusula 1.2 dos contratos; validar com o usuário.
 
-### Linha do tempo `database/locacoes.json`
+### Linha do tempo `lanza.locacoes`
 
-Quando existir, **consultar `database/locacoes.json`** (CLI `locacoes`, lib `src/lib/locacoesDb.ts`) como **fonte do período de uso** de cada veículo no mês. Cada registro tem `situacao` (**reserva | manutencao | locado**), `inicio`/`fim` (DD/MM/AAAA, `fim` vazio = vigente), e — só quando `locado` — `tipoLocacao` (diaria|semanal|mensal), `valorCobrado` (por unidade, cobrado do cliente) e `valorPago` (por unidade, repassado ao parceiro). A diferença `valorCobrado − valorPago` é a **taxa de controle** da locadora (tipicamente **R$ 150/semana** em veículo de parceiro).
+Quando existir, **consultar `lanza.locacoes`** (CLI `locacoes`, lib `src/lib/locacoesDb.ts`) como **fonte do período de uso** de cada veículo no mês. Cada registro tem `situacao` (**reserva | manutencao | locado**), `inicio`/`fim` (DD/MM/AAAA, `fim` vazio = vigente), e — só quando `locado` — `tipoLocacao` (diaria|semanal|mensal), `valorCobrado` (por unidade, cobrado do cliente) e `valorPago` (por unidade, repassado ao parceiro). A diferença `valorCobrado − valorPago` é a **taxa de controle** da locadora (tipicamente **R$ 150/semana** em veículo de parceiro).
 
 Como cada `situacao` afeta o relatório do mês:
 
@@ -159,4 +159,4 @@ Além dos `.txt` por parceiro, cada execução grava um **JSON consolidado** em 
 
 ## Skills relacionadas
 
-- **sync-seguro**, **cadastro-despesa**, **cadastro-movimentacao** (sugestão de ganho/desconto/diárias a partir de `locacoes.json`)
+- **sync-seguro**, **cadastro-despesa**, **cadastro-movimentacao** (sugestão de ganho/desconto/diárias a partir de `lanza.locacoes`)

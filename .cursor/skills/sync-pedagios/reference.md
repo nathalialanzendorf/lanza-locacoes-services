@@ -2,7 +2,7 @@
 
 Auth, endpoints e captura de sessão: **`.cursor/tools/pedagio-digital/reference.md`**.
 
-## Mapeamento passagem → cliente-despesas.json
+## Mapeamento passagem → lanza.cliente_despesas
 
 | Campo | Origem / valor |
 |-------|----------------|
@@ -34,4 +34,4 @@ npx tsx src/run.ts gravar-cliente-despesa confirmar PED-<id>
 ## Não confundir com
 
 - **sync-infracoes** → mesma base, categoria `Infração` (DETRAN SC).
-- **cadastro-despesa** → débitos do parceiro (`parceiro-despesas.json`), não pedágio de locatário.
+- **cadastro-despesa** → débitos do parceiro (`lanza.parceiro_despesas`), não pedágio de locatário.

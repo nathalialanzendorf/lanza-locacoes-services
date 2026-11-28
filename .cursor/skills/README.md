@@ -8,21 +8,21 @@ Skills em `.cursor/skills/<nome>/SKILL.md` são descobertas pelo Cursor neste re
 
 | Pasta | Função |
 |-------|--------|
-| `cadastro-cliente` | CRUD locatário → `clientes.json` (+ Rastreame via tool). |
-| `cadastro-veiculo` | CRUD veículo → `veiculos.json`. |
-| `cadastro-despesa` | CRUD débitos parceiro → `parceiro-despesas.json` (inclui rastreador fixo R$ 50/mês via `gravar-rastreador`). |
+| `cadastro-cliente` | CRUD locatário → `lanza.clientes` (+ Rastreame via tool). |
+| `cadastro-veiculo` | CRUD veículo → `lanza.veiculos`. |
+| `cadastro-despesa` | CRUD débitos parceiro → `lanza.parceiro_despesas` (inclui rastreador fixo R$ 50/mês via `gravar-rastreador`). |
 | `cadastro-recebimento` | CRUD recebimentos Rastreame (tool). |
-| `cadastro-contrato` | CRUD contrato Word/PDF + `contratos.json`. |
+| `cadastro-contrato` | CRUD contrato Word/PDF + `lanza.contratos`. |
 | `relatorio-encerramento-contrato` | Acerto de encerramento (sem gravar contrato). |
 | `relatorio-prestacao-contas` | Relatório mensal parceiro. |
 | **`sync`** | Orquestra **todas** as skills de sync em agentes paralelos (`/sync`). |
-| **`sync-infracoes`** | Multas/infrações DETRAN → `cliente-despesas.json` (tool DETRAN). |
-| **`sync-ipva-licenciamento`** | IPVA/licenciamento DETRAN → `parceiro-despesas.json` (tool DETRAN). |
-| **`sync-pedagios`** | Passagens em aberto pedagiodigital.com → `cliente-despesas.json` (tool Pedágio Digital). |
-| `sync-seguro` | PDFs seguro → `parceiro-despesas.json`. |
-| **`sync-recebimentos`** | Gastos Gerais Rastreame ↔ `cliente-despesas.json`. |
-| **`sync-cliente`** | Clientes (motoristas) Rastreame ↔ `clientes.json`. |
-| **`sync-veiculo`** | Veículos (rastreáveis) Rastreame ↔ `veiculos.json`. |
+| **`sync-infracoes`** | Multas/infrações DETRAN → `lanza.cliente_despesas` (tool DETRAN). |
+| **`sync-ipva-licenciamento`** | IPVA/licenciamento DETRAN → `lanza.parceiro_despesas` (tool DETRAN). |
+| **`sync-pedagios`** | Passagens em aberto pedagiodigital.com → `lanza.cliente_despesas` (tool Pedágio Digital). |
+| `sync-seguro` | PDFs seguro → `lanza.parceiro_despesas`. |
+| **`sync-recebimentos`** | Gastos Gerais Rastreame ↔ `lanza.cliente_despesas`. |
+| **`sync-cliente`** | Clientes (motoristas) Rastreame ↔ `lanza.clientes`. |
+| **`sync-veiculo`** | Veículos (rastreáveis) Rastreame ↔ `lanza.veiculos`. |
 | `importar-boletos-seguro` | Lote boletos seguro. |
 
 **Idempotência:** ver [`.cursor/skills/_idempotencia.md`](.cursor/skills/_idempotencia.md) — toda skill de sync deve ser reexecutável sem duplicar.

@@ -16,8 +16,8 @@ Skill para **cadastrar, editar e excluir** **despesas do cliente** e recebimento
 ## Acionamento de franquia (sempre aqui — nunca parceiro)
 
 **Acionamento de franquia** é **sempre despesa do cliente**, categoria **`Manutenção`**, tipo
-Rastreame **`ALIMENTACAO`**. Gravar em `cliente-despesas.json` via **`gravar-cliente-despesa`**
-e espelhar em Gastos Gerais — **não** usar skill **`cadastro-despesa`** / `parceiro-despesas.json`.
+Rastreame **`ALIMENTACAO`**. Gravar em `lanza.cliente_despesas` via **`gravar-cliente-despesa`**
+e espelhar em Gastos Gerais — **não** usar skill **`cadastro-despesa`** / `lanza.parceiro_despesas`.
 
 Exemplo de lançamento em aberto:
 
@@ -31,7 +31,7 @@ Descrição típica: `Acionamento Franquia` (nasce com prefixo **`ATRASADO`** se
 
 ## Formato das descrições — caução (parcelamento)
 
-> **Fonte única** desta regra para lançamentos de caução em `cliente-despesas.json` / Gastos Gerais.
+> **Fonte única** desta regra para lançamentos de caução em `lanza.cliente_despesas` / Gastos Gerais.
 > A skill **`cadastro-contrato`** define datas e valores no Word; ao **cadastrar as despesas**,
 > seguir **sempre** este formato aqui.
 
@@ -193,7 +193,7 @@ npx tsx src/run.ts pagbank match [--inicio 2026-05-31] [--fim 2026-06-29] --json
 4. Itens em **`semMatch`** — listar ao operador; tratar manualmente no **modo unitário** ou ignorar.
 5. Após Sim: gravar + push Rastreame (igual ao modo unitário).
 
-**Cruzamento PagBank → cliente:** nome na descrição / **pagador PIX** vs `clientes.json` (ativos); data do recebimento vs vencimento previsto (semanal: −7 a +14 dias); valor compatível. Ignora vendas (cartão).
+**Cruzamento PagBank → cliente:** nome na descrição / **pagador PIX** vs `lanza.clientes` (ativos); data do recebimento vs vencimento previsto (semanal: −7 a +14 dias); valor compatível. Ignora vendas (cartão).
 
 **⚠️ Juliano / Laryssa / Gustavo (FOCUS):** PIX pode vir de **qualquer um dos três** e quitar débitos de **Juliano** ou do contrato **Gustavo/Laryssa** (vice-versa). O lote gera **dois candidatos** sempre; confirme motorista titular e despesa alvo. **Juliano** no lote **não** casa multas automaticamente; confiança limitada + revisão manual. Preferir **`baixa-recebimento plano --cliente …`** quando ambíguo.
 
@@ -220,7 +220,7 @@ npx tsx src/run.ts pagbank match [--inicio 2026-05-31] [--fim 2026-06-29] --json
 
 ## ⚠️ Confirmação obrigatória antes de gravar (sim / não)
 
-**Nunca** cadastrar, editar ou dar baixa em `database/cliente-despesas.json` **sem confirmação
+**Nunca** cadastrar, editar ou dar baixa em `lanza.cliente_despesas` **sem confirmação
 explícita do operador** — mesmo que valor, cliente e parcela pareçam óbvios.
 
 ### Fluxo (ordem fixa)
@@ -234,7 +234,7 @@ explícita do operador** — mesmo que valor, cliente e parcela pareçam óbvios
    **Sim** / **Não** (e **Outro** para ajustar só aquela linha). Numere as linhas (#1, #2, …)
    e indique a operação (**atualizar** / **criar**). **Só gravar as linhas confirmadas com Sim.**
    Se alguma linha for **Não**, omiti-la do lote (remontar plano se o operador pedir).
-4. **Só após Sim em cada linha a executar** — gravar no `database/cliente-despesas.json`
+4. **Só após Sim em cada linha a executar** — gravar no `lanza.cliente_despesas`
    (`gravar-cliente-despesa`), **linha a linha ou em lote só com as confirmadas**.
 5. **Em seguida** — espelhar no Rastreame (push) **dos registos confirmados e gravados**.
 
@@ -249,7 +249,7 @@ pagamento parcial = linha do saldo em atraso **e** linha do valor pago). Colunas
 | Rastreável | Data | Descrição | Motorista | Tipo | Total |
 |---|---|---|---|---|---|
 
-- **Rastreável:** `rastreameLabel` de `veiculos.json`.
+- **Rastreável:** `rastreameLabel` de `lanza.veiculos`.
 - **Data:** `DD/MM/AAAA` (data/hora do pagamento ou vencimento conforme a regra do caso).
 - **Descrição:** texto final em `info` / `descricao` (**sem** `ATRASADO` se quitado).
 - **Motorista:** nome do condutor.
@@ -280,7 +280,7 @@ só essa linha e perguntar de novo.
 **Sempre** que o operador pedir um cadastro de **despesa do cliente**, o fluxo completo é:
 
 1. **Confirmação** — tabela + seletor Sim/Não (secção anterior).
-2. **Salvar** no `database/cliente-despesas.json` — **somente após Sim**.
+2. **Salvar** no `lanza.cliente_despesas` — **somente após Sim**.
 3. **Push ao Rastreame** — **automático** ao concluir o passo 2 (`gravarClienteDespesa`,
    `editarClienteDespesa`, `sincronizarClienteDespesa`, etc. disparam o sync por defeito).
 
@@ -308,7 +308,7 @@ Rastreame. Obter token **sempre** das variáveis de ambiente do utilizador
 > Terminologia: referir-se **sempre** a estes lançamentos como **"despesas do cliente"**
 > (não "pendências" nem "débitos do cliente").
 
-**Sempre** que o operador pedir as **despesas do cliente** (dados de `cliente-despesas.json`),
+**Sempre** que o operador pedir as **despesas do cliente** (dados de `lanza.cliente_despesas`),
 **ou** quando for montar a **tabela de confirmação** antes de cadastrar/editar, retornar uma
 tabela com **exatamente estas colunas, nesta ordem** (iguais ao cadastro de
 Gastos Gerais do Rastreame):
@@ -316,7 +316,7 @@ Gastos Gerais do Rastreame):
 | Rastreável | Data | Descrição | Motorista | Tipo | Total |
 |---|---|---|---|---|---|
 
-- **Rastreável:** rótulo do veículo (`rastreameLabel` de `veiculos.json`, ex.: `OZC-0B50 - OZC0B50 - FOCUS (Felipe)`).
+- **Rastreável:** rótulo do veículo (`rastreameLabel` de `lanza.veiculos`, ex.: `OZC-0B50 - OZC0B50 - FOCUS (Felipe)`).
 - **Data:** `DD/MM/AAAA` (data do lançamento / autuação).
 - **Descrição:** texto do `info` / descrição.
 - **Motorista:** nome do condutor.
@@ -369,7 +369,7 @@ Isto aplica-se a: lançamentos de **segunda** (`ATRASADO - Pagamento semanal - �
 
 ## Segunda-feira — lançamentos automáticos (em atraso)
 
-**Objetivo:** cada **segunda**, cadastrar no Rastreame os valores **a receber** naquela semana, por **cliente (motorista)** e **veículo (rastreável)**, de acordo com **contrato** e veículo (consultar pasta do contrato / `database/clientes.json` / `database/veiculos.json` e valores semanais acordados).
+**Objetivo:** cada **segunda**, cadastrar no Rastreame os valores **a receber** naquela semana, por **cliente (motorista)** e **veículo (rastreável)**, de acordo com **contrato** e veículo (consultar pasta do contrato / `lanza.clientes` / `lanza.veiculos` e valores semanais acordados).
 
 Para cada combinação a lançar:
 
@@ -427,7 +427,7 @@ Para cada combinação a lançar:
 ### Cadastro / edição manual (legado)
 
 1. Identificar motorista (`motorista.key`) e veículo (`rastreavel.key`) via
-   `database/clientes.json`, `database/veiculos.json`, `database/cliente-despesas.json` e/ou
+   `lanza.clientes`, `lanza.veiculos`, `lanza.cliente_despesas` e/ou
    `rastreame-gastos list`. Código: `src/lib/rastreame/motorista.ts`, `src/lib/rastreame/gasto.ts`.
 2. Montar o **plano** (integral/parcial, quais `RAST-*` editar, quais POST criar).
 3. **Antes de qualquer gravação:** verificar duplicado por **`info`** + motorista + rastreável
@@ -445,4 +445,4 @@ Para cada combinação a lançar:
 - Tool **PagBank** (`.cursor/tools/pagbank/`) — extrato de créditos (modo lote).
 - CLI **`baixa-recebimento`** — `src/lib/recebimento/baixaPlano.ts` (plano de baixa).
 - Rede e browser/DevTools para validar payloads se a API mudar.
-- Dados locais: `database/clientes.json`, `database/veiculos.json`, pastas de contrato em `contratosDir` (`config/lanza_paths.json`).
+- Dados locais: `lanza.clientes`, `lanza.veiculos`, pastas de contrato em `contratosDir` (`config/lanza_paths.json`).

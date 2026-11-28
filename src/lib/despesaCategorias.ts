@@ -9,10 +9,10 @@ export {
 
 import { CategoriaDespesaCliente, CATEGORIAS_ESTACIONAMENTO_ALIAS } from "./domain/categoriaDespesaCliente.js";
 
-/** Categoria em cliente-despesas.json (débito de pedágio). */
+/** Categoria em lanza.cliente_despesas (débito de pedágio). */
 export const CATEGORIA_PEDAGIO = CategoriaDespesaCliente.Pedagio;
 
-/** Categoria em cliente-despesas.json (débito de estacionamento rotativo). */
+/** Categoria em lanza.cliente_despesas (débito de estacionamento rotativo). */
 export const CATEGORIA_ESTACIONAMENTO = CategoriaDespesaCliente.Estacionamento;
 
 /** @deprecated Use {@link CATEGORIAS_ESTACIONAMENTO_ALIAS}. */

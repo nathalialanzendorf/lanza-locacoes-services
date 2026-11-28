@@ -169,6 +169,6 @@ export async function main(argv: string[]): Promise<void> {
 
   const db = loadClienteDespesasDb();
   console.log(
-    `\nTotal em cliente-despesas.json: ${db.clienteDespesas.length} | novos: ${ok} | duplicados: ${skip}`,
+    `\nTotal em lanza.cliente_despesas: ${db.clienteDespesas.length} | novos: ${ok} | duplicados: ${skip}`,
   );
 }

@@ -15,7 +15,7 @@ O CLI lê **apenas o `Contrato*.docx` mais recente** na pasta (maior sufixo `vN`
 | Caução | Texto próximo a “caução” ou fallback |
 | Diária | `semana / 7` |
 
-**Renovações:** versões anteriores do Word (`v1`, `v2`, …) ou pastas antigas (`contratos.json` → `versao` menor) **não entram** no relatório de quebra. Só o contrato vigente (último docx / maior `versao` no database).
+**Renovações:** versões anteriores do Word (`v1`, `v2`, …) ou pastas antigas (`lanza.contratos` → `versao` menor) **não entram** no relatório de quebra. Só o contrato vigente (último docx / maior `versao` no database).
 
 Se existirem vários `.docx` na pasta, o período início/fim **tem** de estar explícito no mais recente; senão o CLI recusa gerar o relatório (evita usar a data da pasta do contrato original).
 
@@ -38,7 +38,7 @@ Incluídas se **todas** forem verdade:
 
 Com `"incluirTodasMultasPlaca": true`: todas as multas não pagas da placa no período (ignora condutor).
 
-## Campos em `cliente-despesas.json`
+## Campos em `lanza.cliente_despesas`
 
 ```json
 {

@@ -63,14 +63,14 @@ const HELP = `relatorio-analise-cadastro --cpf CPF --nome "NOME" --nascimento DD
     --aprovar                  Marca a decisão como APROVADO (passou na análise)
     --reprovar                 Marca a decisão como REPROVADO (não passou)
     --cliente <id|cpf>         Cliente a vincular (default: o CPF da análise)
-    --sem-vinculo              Não espelhar o resultado no cliente (clientes.json)
+    --sem-vinculo              Não espelhar o resultado no cliente (lanza.clientes)
     --timeout-min N            Minutos de espera por fonte (default 6)
     --sem-browser              Não abre o Chrome; gera só o relatório-esqueleto
     --out CAMINHO              Base de saída (default: relatorios/_tmp/analise-cadastro/<cpf>-<data>)
     --json                     Imprime o relatório (JSON) no stdout
     -h, --help                 Mostra esta ajuda
 
-  Histórico (database/analise-cadastro.json):
+  Histórico (lanza.triagens):
     --listar [--cpf CPF] [--com-alerta] [--json]
                                Lista análises já gravadas (não consulta nada)
 
@@ -264,7 +264,7 @@ export async function main(argv: string[]): Promise<void> {
       return;
     }
     if (!registros.length) {
-      console.log("Nenhuma análise de cadastro no histórico (database/analise-cadastro.json).");
+      console.log("Nenhuma análise de cadastro no histórico (lanza.triagens).");
       return;
     }
     console.log(`Histórico de análises de cadastro (${registros.length}):\n`);
@@ -370,7 +370,7 @@ export async function main(argv: string[]): Promise<void> {
   const base = caminhoBase(locatario.cpf, opt(argv, "--out"));
   const { json, txt } = gravarRelatorio(relatorio, base);
 
-  // Grava no histórico (database/analise-cadastro.json) — exceto no esqueleto, que não
+  // Grava no histórico (lanza.triagens) — exceto no esqueleto, que não
   // é uma consulta real. Idempotente por cpf+data (re-run no dia atualiza).
   let dbInfo = "";
   let clienteInfo = "";
@@ -384,7 +384,7 @@ export async function main(argv: string[]): Promise<void> {
       caminhoTxt: txt,
       aprovado,
     });
-    dbInfo = `Histórico:  database/analise-cadastro.json (${acao}, id ${registro.id})`;
+    dbInfo = `Histórico:  lanza.triagens (${acao}, id ${registro.id})`;
 
     // Espelha o resultado no cliente cadastrado (coluna analiseCadastro), se existir.
     let vinculado: ClienteRegistro | null = null;
@@ -405,7 +405,7 @@ export async function main(argv: string[]): Promise<void> {
       }
     }
 
-    // Tabela de achados por cliente×site×data (database/cliente-analise.json).
+    // Tabela de achados por cliente×site×data (lanza.cliente_analise_registros).
     const clienteIdAchados = vinculado?.id ?? findClienteByCpf(locatario.cpf)?.id ?? null;
     const linhas = registrarAchadosCliente({
       cpf: locatario.cpf,
@@ -416,7 +416,7 @@ export async function main(argv: string[]): Promise<void> {
       analiseId: registro.id,
       fontes: relatorio.fontes,
     });
-    achadosInfo = `Achados:    database/cliente-analise.json (${linhas.length} linha(s) — fonte×data)`;
+    achadosInfo = `Achados:    lanza.cliente_analise_registros (${linhas.length} linha(s) — fonte×data)`;
   }
 
   if (argv.includes("--json")) console.log(JSON.stringify(relatorio, null, 2));

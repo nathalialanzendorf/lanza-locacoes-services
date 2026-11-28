@@ -131,10 +131,10 @@ const DEFAULT_SCHEMA: Record<string, string> = {
   id: "uuid",
   versao: "Número sequencial por par cliente + veículo (1, 2, 3 … — renovações)",
   contratoAnteriorId: "uuid do contrato anterior (null se versao = 1)",
-  clienteId: "uuid -> clientes.json (null se não vinculado)",
+  clienteId: "uuid -> lanza.clientes (null se não vinculado)",
   veiculoId: "UUID do veículo (FK lanza.veiculos.id)",
-  cliente: "Snapshot do locatário (clientes.json ou dados do contrato)",
-  veiculo: "Snapshot do veículo (veiculos.json ou placa do contrato)",
+  cliente: "Snapshot do locatário (lanza.clientes ou dados do contrato)",
+  veiculo: "Snapshot do veículo (lanza.veiculos ou placa do contrato)",
   pastaContrato: "Pasta DD.MM.AAAA - Nome em contratosDir",
   clienteNome: "Nome do locatário",
   placa: "Placa do veículo",
@@ -766,7 +766,7 @@ function applyEncerramentoContrato(
   };
 }
 
-/** Efetiva encerramento no database/contratos.json (após relatório de acerto). */
+/** Efetiva encerramento no lanza.contratos (após relatório de acerto). */
 export function encerrarContratoDb(
   pastaOrId: string,
   opts: EncerrarContratoDbOpts,
@@ -842,7 +842,7 @@ export type AtualizarContratoDbPatch = Partial<
   >
 >;
 
-/** Atualiza campos do registro em database/contratos.json (+ PostgreSQL em dual/postgres). */
+/** Atualiza campos do registro em lanza.contratos. */
 export async function atualizarContratoDbAsync(
   id: string,
   patch: AtualizarContratoDbPatch,
@@ -873,7 +873,7 @@ export async function atualizarContratoDbAsync(
   return registro;
 }
 
-/** Remove registro de database/contratos.json (não apaga pasta Word). */
+/** Remove registro de lanza.contratos (não apaga pasta Word). */
 export function excluirContrato(pastaOrId: string): ContratoRegistro {
   const db = loadContratosDb();
   const idx = findContratoIndex(db, pastaOrId);
@@ -930,7 +930,7 @@ export function contratoMaisRecentePar(
 }
 
 /**
- * Quebra de contrato só vale para o registro mais recente (database/contratos.json).
+ * Quebra de contrato só vale para o registro mais recente (lanza.contratos).
  * Renovações anteriores (outras pastas / versões) não entram no relatório.
  */
 export function validarContratoVigenteParaEncerramento(

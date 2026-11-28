@@ -59,9 +59,9 @@ export type VeiculoFrota = {
 
 export type SyncVeiculoResult = {
   placa: string;
-  /** Registos novos em database/infracoes.json */
+  /** Registos novos em lanza.infracoes */
   infracoesNovos: number;
-  /** Registos atualizados em database/infracoes.json */
+  /** Registos atualizados em lanza.infracoes */
   infracoesAtualizados: number;
   novos: number;
   atualizados: number;
@@ -69,9 +69,9 @@ export type SyncVeiculoResult = {
   historico: number;
   /** Débitos parceiro ignorados na extração de multas (IPVA/licenciamento — fluxo syncDespesasVeiculo). */
   debitosIgnoradosProprietario: number;
-  /** Infrações sem locatário espelhadas em parceiro-despesas.json (novos). */
+  /** Infrações sem locatário espelhadas em lanza.parceiro_despesas (novos). */
   parceiroNovos: number;
-  /** Infrações sem locatário espelhadas em parceiro-despesas.json (atualizados). */
+  /** Infrações sem locatário espelhadas em lanza.parceiro_despesas (atualizados). */
   parceiroAtualizados: number;
   /** Quitada DETRAN sem data — auto ausente; não cadastrado. */
   ignorados: number;
@@ -610,7 +610,7 @@ export async function loadVeiculosParaSyncAsync(placaFiltro?: string): Promise<V
 export function loadVeiculosParaSync(placaFiltro?: string): VeiculoFrota[] {
   const list = loadVeiculosFrota(placaFiltro);
   if (placaFiltro && list.length === 0) {
-    throw new Error(`Placa não encontrada em veiculos.json: ${placaFiltro}`);
+    throw new Error(`Placa não encontrada em lanza.veiculos: ${placaFiltro}`);
   }
   return list;
 }

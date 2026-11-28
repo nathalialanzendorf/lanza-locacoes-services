@@ -4,10 +4,10 @@ Auth, endpoints e classificação de `debitos[]`: **`.cursor/tools/detran-sc/ref
 
 ## Arquitetura (04/07/2026)
 
-| Camada | Ficheiro | Responsabilidade |
+| Camada | Tabela | Responsabilidade |
 |--------|----------|------------------|
-| **Infração DETRAN** | `database/infracoes.json` | Payload completo do portal, condutor, PDF, status, `detranRaw` |
-| **Débito cobrável** | `database/cliente-despesas.json` | Cobrança, Rastreame (Gastos Gerais), encerramento de contrato |
+| **Infração DETRAN** | `lanza.infracoes` | Payload completo do portal, condutor, PDF, status, `detranRaw` |
+| **Débito cobrável** | `lanza.cliente_despesas` | Cobrança, Rastreame (Gastos Gerais), encerramento de contrato |
 
 **Vínculo:** `numeroAuto` (case-insensitive) em ambos; `infracoes.clienteDespesaId` → uuid do débito espelhado.
 
@@ -15,12 +15,12 @@ Módulos:
 
 | Ficheiro | Função |
 |----------|--------|
-| `src/lib/infracoesDb.ts` | CRUD `infracoes.json`, `sincronizarInfracao`, vínculo débito |
+| `src/lib/infracoesDb.ts` | CRUD `lanza.infracoes`, `sincronizarInfracao`, vínculo débito |
 | `src/lib/detranSc/syncVeiculo.ts` | Orquestra sync: infracoes → cliente-despesas → PDF |
 | `src/lib/detranSc/mapInfracoes.ts` | Normalização e mescla autuação + débito |
 | `src/lib/clienteDespesasDb.ts` | Espelho cobrável (`sincronizarClienteDespesa`) |
 
-## Campos em infracoes.json
+## Campos em lanza.infracoes
 
 | Campo | Uso |
 |-------|-----|
@@ -37,15 +37,15 @@ Módulos:
 | `statusDetran` | advertida \| paga \| justificada |
 | `condutorId` / `condutorContrato` | Vínculo locatário |
 | `pdfArquivo` | PDF na pasta Débitos |
-| `clienteDespesaId` | uuid em cliente-despesas.json |
+| `clienteDespesaId` | uuid em lanza.cliente_despesas |
 | `detranRaw` | Payload bruto (campos extras) |
 
-## Campos em cliente-despesas.json (espelho)
+## Campos em lanza.cliente_despesas (espelho)
 
 | Campo | Uso no encerramento / cobrança |
 |-------|-------------------------------|
 | `autoInfracao` | Chave única (= `numeroAuto` DETRAN) |
-| `numeroAuto` | Vínculo com `infracoes.json`; entra no `titulo` |
+| `numeroAuto` | Vínculo com `lanza.infracoes`; entra no `titulo` |
 | `veiculoId` | Placa |
 | `condutorId` / `condutorContrato` | Filtrar multas do locatário |
 | `dataAutuacao` | Período do contrato |
@@ -81,11 +81,11 @@ Ver secção **PDF da infração** em [SKILL.md](SKILL.md). Módulos:
 | `src/lib/detranSc/indexRawInfracoes.ts` | Índice auto → objeto bruto DETRAN |
 | `src/lib/infracaoPdfStorage.ts` | Resolução de pastas e gravação em `Débitos/` |
 
-PDF gravado em **ambos** `infracoes.json` e `cliente-despesas.json`.
+PDF gravado em **ambos** `lanza.infracoes` e `lanza.cliente_despesas`.
 
 ## Backfill
 
-Migrar infrações históricas de `cliente-despesas.json` → `infracoes.json`:
+Migrar infrações históricas de `lanza.cliente_despesas` → `lanza.infracoes`:
 
 ```bash
 npx tsx scripts/backfillInfracoesFromClienteDespesas.ts [--dry-run]
@@ -103,5 +103,5 @@ npx tsx src/run.ts gravar-cliente-despesa confirmar <autoInfracao>
 
 ## Não confundir com
 
-- **sync-ipva-licenciamento** → `parceiro-despesas.json` (dono do veículo; sem `numeroAuto` no título).
+- **sync-ipva-licenciamento** → `lanza.parceiro_despesas` (dono do veículo; sem `numeroAuto` no título).
 - **cadastro-despesa** → lançamento manual (não substitui sync DETRAN).

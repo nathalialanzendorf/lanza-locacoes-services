@@ -2,7 +2,7 @@
 
 Auth e API: **`.cursor/tools/detran-sc/reference.md`** (mesma base que sync-infracoes).
 
-## Schema gravado (parceiro-despesas.json)
+## Schema gravado (lanza.parceiro_despesas)
 
 | Campo | Origem |
 |-------|--------|

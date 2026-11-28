@@ -99,7 +99,7 @@ export type ClienteDespesaRegistro = {
   condutorNaoIdentificado?: boolean;
   /** Operador confirmou: débito do parceiro/dono (não cobrar locatário). */
   debitoParceiroConfirmado?: boolean;
-  /** Parceiro confirmado manualmente (uuid → parceiros.json). */
+  /** Parceiro confirmado manualmente (uuid → lanza.parceiros). */
   debitoParceiroId?: string | null;
   /** true = precisa revisão manual (ex.: infração sem data de autuação no DETRAN). */
   revisarManual?: boolean;
@@ -217,8 +217,8 @@ const DEFAULT_SCHEMA: Record<string, string> = {
   dataLimiteDefesa: "Prazo de defesa da autuação (DD/MM/AAAA) — bloco infracoes",
   dataVencimentoOriginal: "Vencimento original do boleto (DD/MM/AAAA) — juros/multa após esta data",
   convertidaEmDebito: "boolean — infração convertida em débito (debitos[] ou defesa vencida)",
-  numeroAuto: "Número do auto DETRAN (= autoInfracao) — vínculo com infracoes.json",
-  condutorId: "uuid -> clientes.json (null se não identificado)",
+  numeroAuto: "Número do auto DETRAN (= autoInfracao) — vínculo com lanza.infracoes",
+  condutorId: "uuid -> lanza.clientes (null se não identificado)",
   condutorConfirmado: "false no cadastro; true após confirmação do usuário ou inferência por vigência",
   condutorContrato: "Pasta do contrato usado na sugestão de condutor",
   condutorNaoIdentificado: "boolean — sem locatário na autuação (espelho em parceiro-despesas, não cliente)",
@@ -590,11 +590,11 @@ export type CondutorResolvido = {
 
 /**
  * Resolve o condutor de uma infração/pedágio pela **vigência do contrato** e
- * **`database/locacoes.json`** (reserva enquanto o principal está em manutenção):
+ * **`lanza.locacoes`** (reserva enquanto o principal está em manutenção):
  * - contrato + cliente encontrados → **sugere** cliente (confirmação manual);
  * - débito na **placa reserva** com `substituiPlaca` → usa o contrato do veículo principal;
  * - **nenhum contrato ativo** na data → **sugere parceiro** (`condutorNaoIdentificado`);
- * - contrato achado mas cliente fora de `clientes.json` → **sugere parceiro** (confirmação manual).
+ * - contrato achado mas cliente fora de `lanza.clientes` → **sugere parceiro** (confirmação manual).
  *
  * Requer data de autuação válida — o chamador trata o caso sem data (revisão manual).
  */
@@ -1302,7 +1302,7 @@ export function sincronizarInfracao(
   );
 }
 
-/** Grava/atualiza o caminho do PDF da infração em infracoes.json e cliente-despesas.json. */
+/** Grava/atualiza o caminho do PDF da infração em lanza.infracoes e lanza.cliente_despesas. */
 export function atualizarPdfArquivoInfracao(
   autoInfracao: string,
   pdfArquivo: string,

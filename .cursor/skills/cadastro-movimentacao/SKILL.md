@@ -1,11 +1,11 @@
 ---
 name: cadastro-movimentacao
 description: >-
-  Registra movimentação de locatários e veículos em database/locacoes.json: locado,
+  Registra movimentação de locatários e veículos em lanza.locacoes: locado,
   reserva (carro substituto), manutenção (cliente sem veículo), troca de veículo e
   outros períodos. Sugere ganho/desconto/diárias para relatorio-prestacao-contas.
   Use ao registrar troca de veículo, veículo em manutenção, reserva, locação ativa,
-  ou ao preparar prestação de contas a partir de locacoes.json.
+  ou ao preparar prestação de contas a partir de lanza.locacoes.
 ---
 
 # Cadastro de movimentação (locatário ↔ veículo)
@@ -14,12 +14,12 @@ Skill para a **linha do tempo operacional**: quando o cliente **está com um ve�
 **fica sem veículo** (manutenção), **recebe reserva** ou **troca de placa** — tudo que
 não é só “gerar contrato”, mas o **uso real** no período.
 
-Persiste em `database/locacoes.json` (lib `src/lib/locacoesDb.ts`, CLI `locacoes`).
+Persiste em `lanza.locacoes` (lib `src/lib/locacoesDb.ts`, CLI `locacoes`).
 Gera **sugestões** para **relatorio-prestacao-contas** (validar com o utilizador; nunca
 montar `entrada.json` sozinha).
 
 > **Contrato vs movimentação:** **cadastro-contrato** (`criar` / `renovar` / `encerrar`)
-> trata Word/PDF, `contratos.json` e vínculo Rastreame. **cadastro-movimentacao** trata
+> trata Word/PDF, `lanza.contratos` e vínculo Rastreame. **cadastro-movimentacao** trata
 > o que aconteceu na rua (quem teve qual carro, quando parou, reserva, etc.).
 
 ## Quando usar
@@ -34,14 +34,14 @@ montar `entrada.json` sozinha).
 
 ## Modelo de dados
 
-Cada registro é um **período** de um veículo (schema em `locacoes.json` → `schemaLocacao`):
+Cada registro é um **período** de um veículo (tabela `lanza.locacoes`):
 
 | Campo | Conteúdo |
 |---|---|
 | `situacao` | **`locado`** \| **`manutencao`** \| **`reserva`** |
 | `inicio` / `fim` | `DD/MM/AAAA` (`fim` vazio = vigente/em aberto) |
-| `condutor` | cliente (`clientes.json`) por nome/CPF/id — usual em `locado`; opcional em reserva |
-| `contratoId` | uuid em `contratos.json` (opcional) |
+| `condutor` | cliente (`lanza.clientes`) por nome/CPF/id — usual em `locado`; opcional em reserva |
+| `contratoId` | uuid em `lanza.contratos` (opcional) |
 | `tipoLocacao` | `diaria` \| `semanal` \| `mensal` (`locado`/`reserva`; vazio em `manutencao`) |
 | `valorCobrado` | valor **por unidade** cobrado do cliente |
 | `valorPago` | valor **por unidade** repassado ao parceiro |
@@ -106,7 +106,7 @@ Copiar para `entrada.json` da **relatorio-prestacao-contas**: `ganho.itens` ← 
 
 - **cadastro-contrato** — contrato legal, `contratoId`, encerramento/troca (`criar`/`renovar`/`encerrar`).
 - **relatorio-prestacao-contas** — consome sugestões de ganho/desconto/diárias.
-- **cadastro-despesa** — gastos do proprietário (seguro, IPVA) em `parceiro-despesas.json`.
+- **cadastro-despesa** — gastos do proprietário (seguro, IPVA) em `lanza.parceiro_despesas`.
 
 ## Privacidade
 

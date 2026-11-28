@@ -6,16 +6,16 @@ Skills que **usam** esta tool: `cadastro-cliente`, `cadastro-recebimento`, `rene
 
 ## Princípio: onde cada despesa é gravada no Rastreame
 
-Toda skill de ingestão (`sync-infracoes`, `sync-pedagios`, `sync-ipva-licenciamento`, `sync-seguro`, `cadastro-despesa`/rastreador) grava no `database/` **e** espelha no Rastreame, conforme o tipo:
+Toda skill de ingestão (`sync-infracoes`, `sync-pedagios`, `sync-ipva-licenciamento`, `sync-seguro`, `cadastro-despesa`/rastreador) grava no banco (tabelas `lanza.*`) **e** espelha no Rastreame, conforme o tipo:
 
 | Tipo de despesa | Base local | Tela Rastreame | Comando de push |
 |-----------------|-----------|----------------|-----------------|
-| **Cliente / locatário** (infração, pedágio, locação) | `cliente-despesas.json` | **Gastos Gerais** (`/keek/rest/gasto`) | `sync-gastos-gerais` (push) |
-| **Parceiro / dono** (Seguro, Rastreador, IPVA, Licenciamento, Manutenção) | `parceiro-despesas.json` | **Manutenção** (`/keek/rest/manutencao`) | `sync-manutencao` (push) |
+| **Cliente / locatário** (infração, pedágio, locação) | `lanza.cliente_despesas` | **Gastos Gerais** (`/keek/rest/gasto`) | `sync-gastos-gerais` (push) |
+| **Parceiro / dono** (Seguro, Rastreador, IPVA, Licenciamento, Manutenção) | `lanza.parceiro_despesas` | **Manutenção** (`/keek/rest/manutencao`) | `sync-manutencao` (push) |
 
 ## De-para do `Tipo` em Gastos Gerais (despesa de cliente)
 
-Mapeamento **canônico** entre a categoria interna (`cliente-despesas.json`) e o **Tipo**
+Mapeamento **canônico** entre a categoria interna (`lanza.cliente_despesas`) e o **Tipo**
 do gasto no Rastreame (Gastos Gerais). Usar este de-para ao gravar/listar/espelhar:
 
 | Tipo (Rastreame) | O que é | Categoria interna |
@@ -77,8 +77,8 @@ Feche e reabra o terminal (ou o Cursor) após alterar variáveis de utilizador.
 | `motorista.ts` | `/keek/rest/motorista` (CRUD, vínculo motorista↔rastreável; push inclui `observacao` com dados extras da CNH) |
 | `gasto.ts` | `/keek/rest/gasto` (Gastos Gerais — despesa de cliente) |
 | `manutencao.ts` | `/keek/rest/manutencao` (Manutenção — despesa de parceiro) |
-| `manutencaoSync.ts` | Push `parceiro-despesas.json` → Manutenção (idempotente) |
-| `recebimentosSync.ts` | Sync `cliente-despesas.json` ↔ Gastos Gerais |
+| `manutencaoSync.ts` | Push `lanza.parceiro_despesas` → Manutenção (idempotente) |
+| `recebimentosSync.ts` | Sync `lanza.cliente_despesas` ↔ Gastos Gerais |
 | `rastreavel.ts` | `/keek/rest/rastreavel` |
 | `renegociacao.ts` | Marcação `[NEGOCIADO X]` |
 
@@ -114,7 +114,7 @@ npx tsx src/run.ts renegociar-debitos "<entrada.json>" [--execute]
 | cadastro-recebimento | Listar / criar / editar gasto | `rastreame-gastos list\|post\|put` |
 | sync-infracoes / sync-pedagios | Espelhar despesa de cliente → Gastos Gerais | `sync-gastos-gerais` |
 | sync-ipva-licenciamento / sync-seguro / cadastro-despesa | Espelhar despesa de parceiro → Manutenção | `sync-manutencao` |
-| importar clientes | Rastreame → `clientes.json` | `importar-clientes-rastreame` |
+| importar clientes | Rastreame → `lanza.clientes` | `importar-clientes-rastreame` |
 | lançamento semanal | Contratos ativos → gasto OUTROS | `rastreame-lancar-semanal` |
 | renegociar-debitos | Resumo e execução | `renegociar-debitos` |
 
@@ -133,7 +133,7 @@ Usado pela skill **cadastro-contrato** (`src/lib/contratoClienteStatus.ts`):
 | Vincular motorista ao veículo | POST | `/keek/rest/motorista/{motoristaKey}/{rastreavelKey}/` |
 | Desvincular (encerramento) | DELETE | `/keek/rest/motorista/{motoristaKey}/{rastreavelKey}?force=true` |
 
-Chaves: `rastreameMotoristaKey` em `clientes.json`, `rastreameRastreavelKey` em `veiculos.json`.
+Chaves: `rastreameMotoristaKey` em `lanza.clientes`, `rastreameRastreavelKey` em `lanza.veiculos`.
 
 ## Erros comuns
 

@@ -1,5 +1,5 @@
 /**
- * Sincroniza Gastos Gerais (Rastreame) ↔ database/cliente-despesas.json.
+ * Sincroniza Gastos Gerais (Rastreame) ↔ lanza.cliente_despesas.
  *
  * Uso:
  *   npx tsx src/run.ts sync-gastos-gerais [--dry-run] [--pull-only] [--push-only] [--force-pull] [--motorista KEY]
@@ -14,8 +14,8 @@ export async function main(argv: string[]): Promise<void> {
 
 Opções:
   --dry-run        Simula sem gravar local nem chamar POST/PUT no Rastreame
-  --pull-only      Só importa do Rastreame → cliente-despesas.json
-  --push-only      Só exporta cliente-despesas.json → Rastreame
+  --pull-only      Só importa do Rastreame → lanza.cliente_despesas
+  --push-only      Só exporta lanza.cliente_despesas → Rastreame
   --force-pull     Sobrescreve local mesmo se editado após última sync
   --motorista KEY  Filtra por motorista.key no Rastreame
 

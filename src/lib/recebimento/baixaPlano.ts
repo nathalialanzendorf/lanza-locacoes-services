@@ -367,7 +367,7 @@ export function resolverCliente(query: string): ClienteRegistro {
     return cn.includes(nk) || nk.includes(cn);
   });
   if (matches.length === 0) {
-    throw new Error(`Cliente "${query}" não encontrado em clientes.json.`);
+    throw new Error(`Cliente "${query}" não encontrado em lanza.clientes.`);
   }
   if (matches.length > 1) {
     throw new Error(

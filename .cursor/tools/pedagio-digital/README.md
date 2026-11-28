@@ -7,7 +7,7 @@ Integração com o BFF de [pedagiodigital.com](https://pedagiodigital.com) (`/bf
 - **listar veículos** da conta;
 - **listar passagens** (pedágios) **em aberto** e **pagas** por placa.
 
-Skill de negócio que usa esta tool: **`sync-pedagios`** (passagens em aberto → `database/cliente-despesas.json`, categoria `Pedágio`; push ao Rastreame por `sync-gastos-gerais`).
+Skill de negócio que usa esta tool: **`sync-pedagios`** (passagens em aberto → `lanza.cliente_despesas`, categoria `Pedágio`; push ao Rastreame por `sync-gastos-gerais`).
 
 Referência técnica (endpoints, payloads, captura de sessão): [reference.md](reference.md).
 
@@ -81,11 +81,11 @@ npx tsx src/run.ts pedagio-digital delete --placa ABC1D23 [--dry-run]
 npx tsx src/run.ts pedagio-digital veiculos
 npx tsx src/run.ts pedagio-digital passagens --placa ABC1D23 --status aberto
 
-# Conferir se a frota ATIVA (veiculos.json, ativo!==false) está cadastrada no portal
+# Conferir se a frota ATIVA (lanza.veiculos, ativo!==false) está cadastrada no portal
 npx tsx src/run.ts pedagio-digital conferir            # só relatório
 npx tsx src/run.ts pedagio-digital conferir --registrar # cadastra as faltantes (só ativas)
 
-# Sincronizar pedágios em aberto → cliente-despesas.json (skill sync-pedagios)
+# Sincronizar pedágios em aberto → lanza.cliente_despesas (skill sync-pedagios)
 npx tsx src/run.ts sync-pedagios --placa ABC1D23 --dry-run
 ```
 
@@ -101,7 +101,7 @@ Relatório de lote: `relatorios/sync/_sync_pedagios.json`.
 | `client.ts` | `bffFetchRaw`, `bffFetchJson`, `pickArray` (HTTP de baixo nível). |
 | `veiculos.ts` | `registrarPlaca`, `excluirPlaca`/`excluirPlacaPorPlaca`, `listarVeiculos`, `marcaDeMarcaModelo`. |
 | `passagens.ts` | `listarPassagens`, `extrairPassagens`, normalização de passagem. |
-| `syncPedagios.ts` | Orquestra passagens em aberto → `cliente-despesas.json`. |
+| `syncPedagios.ts` | Orquestra passagens em aberto → `lanza.cliente_despesas`. |
 | `index.ts` | Barrel. |
 
 CLI: `src/cli/pedagioDigital.ts` (subcomandos) e `src/cli/syncPedagios.ts` (sync).
@@ -110,7 +110,7 @@ CLI: `src/cli/pedagioDigital.ts` (subcomandos) e `src/cli/syncPedagios.ts` (sync
 
 | Skill | CLI | Destino |
 |-------|-----|---------|
-| **sync-pedagios** | `sync-pedagios` | `database/cliente-despesas.json` (`Pedágio`) |
+| **sync-pedagios** | `sync-pedagios` | `lanza.cliente_despesas` (`Pedágio`) |
 | **cadastro-veiculo** | `pedagio-digital register` | conta pedagiodigital.com (veículo novo) |
 
 ## Extensão

@@ -1,6 +1,6 @@
 # SigaPay — referência técnica (Estacionamento ← SigaPay)
 
-Integração com o portal/app **SigaPay** (Zona Azul Brasil) para sincronizar ACT/avisos de irregularidade em `cliente-despesas.json`, com inferência e confirmação manual de responsável (igual pedágios e infrações).
+Integração com o portal/app **SigaPay** (Zona Azul Brasil) para sincronizar ACT/avisos de irregularidade em `lanza.cliente_despesas`, com inferência e confirmação manual de responsável (igual pedágios e infrações).
 
 ## Captura de sessão
 

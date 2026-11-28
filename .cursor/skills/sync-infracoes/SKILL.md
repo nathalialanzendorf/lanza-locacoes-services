@@ -1,15 +1,15 @@
 ---
 name: sync-infracoes
 description: >-
-  Syncs traffic fines and infractions from DETRAN SC into database/infracoes.json
-  (fonte da verdade DETRAN) and espelha débitos cobráveis em database/cliente-despesas.json.
+  Syncs traffic fines and infractions from DETRAN SC into lanza.infracoes
+  (fonte da verdade DETRAN) and espelha débitos cobráveis em lanza.cliente_despesas.
   Uses tool .cursor/tools/detran-sc/.
-  Use when syncing multas, infrações, DETRAN SC, infracoes.json, cliente-despesas, or before relatorio-encerramento-contrato.
+  Use when syncing multas, infrações, DETRAN SC, lanza.infracoes, cliente-despesas, or before relatorio-encerramento-contrato.
 ---
 
-# Sync infrações — DETRAN SC → infracoes.json + cliente-despesas.json
+# Sync infrações — DETRAN SC → lanza.infracoes + lanza.cliente_despesas
 
-Skill de **negócio**: trazer multas e infrações do **DETRAN SC** para **`database/infracoes.json`** (dados completos do portal) e **espelhar** débitos cobráveis em **`database/cliente-despesas.json`** (categoria `Infração`) para cobrança do locatário, Rastreame e **relatorio-encerramento-contrato**.
+Skill de **negócio**: trazer multas e infrações do **DETRAN SC** para **`lanza.infracoes`** (dados completos do portal) e **espelhar** débitos cobráveis em **`lanza.cliente_despesas`** (categoria `Infração`) para cobrança do locatário, Rastreame e **relatorio-encerramento-contrato**.
 
 > **Tipo no Rastreame:** categoria `Infração` → `MULTA` (ver de-para canônico em [`.cursor/tools/rastreame/README.md`](../../tools/rastreame/README.md)).
 
@@ -20,7 +20,7 @@ Skill de **negócio**: trazer multas e infrações do **DETRAN SC** para **`data
 Esta skill cobre **ambos os DETRANs**, roteando por **`ufRegistro`** do veículo:
 
 - `SC` ou ausente → tool **`.cursor/tools/detran-sc/`** (fluxo com ticket/captcha desta skill).
-- `RS` → tool **`.cursor/tools/detran-rs/`** (CLI `sync-detran-rs`, sem captcha). **O endpoint do RS só devolve o RESUMO das infrações** (qt/valor, sem detalhe por multa) → não popula `cliente-despesas.json`; fica como aviso para revisão manual.
+- `RS` → tool **`.cursor/tools/detran-rs/`** (CLI `sync-detran-rs`, sem captcha). **O endpoint do RS só devolve o RESUMO das infrações** (qt/valor, sem detalhe por multa) → não popula `lanza.cliente_despesas`; fica como aviso para revisão manual.
 
 O CLI `sync-infracoes` faz o roteamento sozinho: `--placa` de veículo RS é delegada à tool RS; na frota, processa SC e depois RS. Para rodar SC + IPVA/Lic. SC de uma vez use o guarda-chuva **`sync-detran-sc`**; para tudo do RS, **`sync-detran-rs`**.
 
@@ -28,7 +28,7 @@ O CLI `sync-infracoes` faz o roteamento sozinho: `--placa` de veículo RS é del
 
 - Utilizador pede **sync multas / infrações / DETRAN** para locatários.
 - Antes de **relatorio-encerramento-contrato** — garantir multas atualizadas.
-- Após cadastrar veículo — exige `renavam` em `database/veiculos.json`.
+- Após cadastrar veículo — exige `renavam` em `lanza.veiculos`.
 
 ## Semântica (resumo)
 
@@ -55,9 +55,9 @@ Regra de negócio (aplicada no código de gravação e na varredura):
 - **Sem data de autuação** (e não quitada): **não dá para comparar com o período de vigência do contrato**, então **não é lançada como despesa cobrável**; fica em `revisarManual` ("sem data") até o DETRAN preencher a data (ou revisão manual). São as únicas que sobram na varredura "sem data".
 - **Com data (não quitada): resolução automática por vigência** — a gravação/sync tenta inferir o condutor pelo contrato vigente na data (`resolverCondutorVigencia`):
   - **contrato + cliente encontrados** → **vincula e confirma** (`condutorId`, `condutorContrato`, `condutorConfirmado: true`). A inferência considera **contratos já devolvidos/encerrados** (o locatário responde pelo período em que teve o carro) e calcula o fim de cada contrato pelo **início do próximo contrato da placa** / dica de devolução no nome da pasta (ex.: `(devolvido 18.05)`).
-  - **carro reserva (`locacoes.json`)** — se a multa/pedágio é na **placa substituta** e existe registro `situacao: reserva` com `substituiPlaca` cobrindo a data, o vínculo usa o **contrato do veículo principal** em manutenção (skill **cadastro-movimentacao**). Ex.: multa no Sandero (OWN-3C59) enquanto o GOL (BBV-6A91) está em `manutencao` → condutor pelo contrato do GOL.
+  - **carro reserva (`lanza.locacoes`)** — se a multa/pedágio é na **placa substituta** e existe registro `situacao: reserva` com `substituiPlaca` cobrindo a data, o vínculo usa o **contrato do veículo principal** em manutenção (skill **cadastro-movimentacao**). Ex.: multa no Sandero (OWN-3C59) enquanto o GOL (BBV-6A91) está em `manutencao` → condutor pelo contrato do GOL.
   - **nenhum contrato ativo na data** → **"Não identificado"** (`condutorNaoIdentificado: true`, `condutorConfirmado: true`, `condutorId: null`): salva no histórico, **não cobrável** a nenhum cliente (não há locação documentada na data).
-  - **contrato achado mas cliente fora de `clientes.json`** → fica **pendente** ("a atribuir"): cadastrar o cliente e re-rodar.
+  - **contrato achado mas cliente fora de `lanza.clientes`** → fica **pendente** ("a atribuir"): cadastrar o cliente e re-rodar.
 - Uma multa **não quitada** que depois é quitada no DETRAN é **atualizada** na próxima sync (vira `quitadaDetran: true`, `condutorConfirmado: true`, sai da revisão).
 
 > Resumo: **só cobra do locatário** infração **com data** dentro da vigência **e** **não quitada**. Sem data, quitada **ou** "Não identificado" → fora do cálculo de despesas do cliente.
@@ -77,7 +77,7 @@ Idempotente — só mexe nas pendentes (sem condutor e não confirmadas). Vincul
 
 ## Sem placa = TODOS os veículos (frota)
 
-`sync-infracoes` **sem `--placa` processa todos os veículos ativos** do `database`, roteando por UF.
+`sync-infracoes` **sem `--placa` processa todos os veículos ativos** do banco, roteando por UF.
 
 ### RS (`ufRegistro="RS"`) — automático
 
@@ -127,7 +127,7 @@ DETRAN e já confirmadas (`condutorConfirmado: true`) são excluídas** da varre
 (não são cobráveis). Restam:
 
 - **A atribuir** — infrações **não quitadas, com data** cujo contrato foi achado mas
-  o **cliente não está em `clientes.json`** (cadastrar o cliente e rodar
+  o **cliente não está em `lanza.clientes`** (cadastrar o cliente e rodar
   `atribuir-condutores`). As que têm contrato + cliente já são **vinculadas e
   confirmadas automaticamente** pela vigência (não aparecem aqui).
 - **Não identificado** — não quitadas, com data, mas **sem contrato ativo na data**
@@ -138,8 +138,8 @@ DETRAN e já confirmadas (`condutorConfirmado: true`) são excluídas** da varre
   locação → não são do locatário, ficam `condutorId: null` de propósito.
 
 O corte usa o campo **`inicioLocacoes`** (YYYY-MM-DD) de cada veículo em
-`database/veiculos.json`. Para preencher/atualizar esse campo a partir do 1º
-registro de locação (Locação semanal/Caução/Diária) em `cliente-despesas.json`:
+`lanza.veiculos`. Para preencher/atualizar esse campo a partir do 1º
+registro de locação (Locação semanal/Caução/Diária) em `lanza.cliente_despesas`:
 
 ```bash
 npx tsx src/run.ts inicio-locacoes listar              # ver datas derivadas
@@ -169,16 +169,16 @@ Debug offline (resposta já capturada): `--json relatorios/_tmp/_detran_resposta
 
 ## Destino (duas tabelas)
 
-| Ficheiro | Papel | Chave |
+| Tabela | Papel | Chave |
 |----------|-------|-------|
-| **`database/infracoes.json`** | Fonte da verdade DETRAN — payload completo, condutor, PDF, status | `numeroAuto` (case-insensitive) |
-| **`database/cliente-despesas.json`** | Débito cobrável / espelho Rastreame / encerramento | `autoInfracao` = `numeroAuto` |
+| **`lanza.infracoes`** | Fonte da verdade DETRAN — payload completo, condutor, PDF, status | `numeroAuto` (case-insensitive) |
+| **`lanza.cliente_despesas`** | Débito cobrável / espelho Rastreame / encerramento | `autoInfracao` = `numeroAuto` |
 
 **Vínculo:** `infracoes.clienteDespesaId` → `cliente-despesas.id`; ambos partilham `numeroAuto`.
 
-O sync grava **primeiro** em `infracoes.json` e **depois** espelha em `cliente-despesas.json` (mesma lógica de cobrança de antes — encerramento e cobrança continuam a ler `cliente-despesas` por enquanto).
+O sync grava **primeiro** em `lanza.infracoes` e **depois** espelha em `lanza.cliente_despesas` (mesma lógica de cobrança de antes — encerramento e cobrança continuam a ler `cliente-despesas` por enquanto).
 
-### Campos DETRAN em infracoes.json (exemplo payload)
+### Campos DETRAN em lanza.infracoes (exemplo payload)
 
 | Campo DETRAN | Campo Lanza |
 |--------------|-------------|
@@ -206,7 +206,7 @@ npx tsx scripts/backfillInfracoesFromClienteDespesas.ts
 
 ## Destino (legado — cliente-despesas)
 
-- **Ficheiro espelho:** `database/cliente-despesas.json`
+- **Tabela espelho:** `lanza.cliente_despesas`
 - **Chave:** `autoInfracao` (= `numeroAuto`)
 - **Campos:** `origem: detran-sc`, `categoria: Infração`
 
@@ -221,7 +221,7 @@ Em **todo** sync DETRAN SC, o agente tenta **baixar o PDF** de cada infração
 | Cliente **não** vinculado (`condutorId` ausente — pendente, não identificado, sem data) | **Também** `{pastaVeiculo}/Débitos/` |
 
 - **Nome do ficheiro:** `{autoInfracao} - {placa}.pdf` (ex.: `J002969750 - MLW7I09.pdf`)
-- **`pastaVeiculo`:** campo em `database/veiculos.json`; fallback = raiz `documentosRaiz` / `contratosDir` de `config/lanza_paths.json`
+- **`pastaVeiculo`:** campo em `lanza.veiculos`; fallback = raiz `documentosRaiz` / `contratosDir` de `config/lanza_paths.json`
 - **Campo no banco:** `pdfArquivo` — caminho relativo a `documentosRaiz` ou absoluto
 - **Idempotente:** se o PDF já existir com o mesmo tamanho, não regrava
 - **`--dry-run`:** mostra destinos previstos sem gravar ficheiro nem `pdfArquivo`
@@ -237,7 +237,7 @@ Detalhes técnicos: [reference.md](reference.md) e `.cursor/tools/detran-sc/refe
 Cada infração tem **dois** textos distintos:
 
 - **`descricao`** = **texto cru do DETRAN** (ex.: `TRANSITAR EM VEL SUPERIOR À MÁXIMA PERMITIDA EM ATÉ 20%`). É o detalhe/justificativa da multa.
-- **`titulo`** = **rótulo curto** do Gastos Gerais do Rastreame: `Multa {tipo} {numeroAuto} - {dataAutuacao}` (ex.: `Multa velocidade P0cc2001pu - 12/05/2026 17:39`). O `{numeroAuto}` é o vínculo autuação ↔ débito (sempre presente em infrações de locatário; **não** se aplica a IPVA/Licenciamento em `parceiro-despesas.json`). O `{tipo}` é inferido do texto do DETRAN por `src/lib/infracaoTitulo.ts`.
+- **`titulo`** = **rótulo curto** do Gastos Gerais do Rastreame: `Multa {tipo} {numeroAuto} - {dataAutuacao}` (ex.: `Multa velocidade P0cc2001pu - 12/05/2026 17:39`). O `{numeroAuto}` é o vínculo autuação ↔ débito (sempre presente em infrações de locatário; **não** se aplica a IPVA/Licenciamento em `lanza.parceiro_despesas`). O `{tipo}` é inferido do texto do DETRAN por `src/lib/infracaoTitulo.ts`.
 
 ### Campos de status e datas (04/07/2026)
 
@@ -275,6 +275,6 @@ Detalhes de API e módulos: [reference.md](reference.md) e `.cursor/tools/detran
 
 ## Skills relacionadas
 
-- **sync-ipva-licenciamento** — IPVA/licenciamento do **mesmo** portal → `parceiro-despesas.json` (não misturar).
+- **sync-ipva-licenciamento** — IPVA/licenciamento do **mesmo** portal → `lanza.parceiro_despesas` (não misturar).
 - **relatorio-encerramento-contrato** — consome infrações (`paga`, `quitadaDetran`).
 - **cadastro-veiculo** — `renavam` obrigatório para consulta DETRAN.

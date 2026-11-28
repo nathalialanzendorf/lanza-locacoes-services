@@ -1,13 +1,13 @@
 # Tool — DETRAN SC (Detran Digital)
 
-API `transito-api` em [servicos.detran.sc.gov.br](https://servicos.detran.sc.gov.br/). Consulta **placa + RENAVAM** de `database/veiculos.json`.
+API `transito-api` em [servicos.detran.sc.gov.br](https://servicos.detran.sc.gov.br/). Consulta **placa + RENAVAM** de `lanza.veiculos`.
 
 Dois comandos CLI (mesma auth, destinos diferentes):
 
 | CLI | Destino | Doc |
 |-----|---------|-----|
-| `sync-infracoes` | `database/cliente-despesas.json` (Infração) | [infracoes.md](infracoes.md) |
-| `sync-ipva-licenciamento` | `database/parceiro-despesas.json` (IPVA, Licenciamento) | [ipva-licenciamento.md](ipva-licenciamento.md) |
+| `sync-infracoes` | `lanza.cliente_despesas` (Infração) | [infracoes.md](infracoes.md) |
+| `sync-ipva-licenciamento` | `lanza.parceiro_despesas` (IPVA, Licenciamento) | [ipva-licenciamento.md](ipva-licenciamento.md) |
 
 Referência API: [reference.md](reference.md)
 
@@ -87,12 +87,12 @@ Solver (Chrome real/CDP): `scripts/detranSolver.ts` + `scripts/detranBrowserHook
 
 | Skill | CLI | Destino |
 |-------|-----|---------|
-| **sync-infracoes** | `sync-infracoes` | `database/cliente-despesas.json` |
-| **sync-ipva-licenciamento** | `sync-ipva-licenciamento` | `database/parceiro-despesas.json` |
+| **sync-infracoes** | `sync-infracoes` | `lanza.cliente_despesas` |
+| **sync-ipva-licenciamento** | `sync-ipva-licenciamento` | `lanza.parceiro_despesas` |
 
 Outras skills relacionadas (consomem o JSON, não rodam sync):
 
 - **cadastro-veiculo** — `renavam` obrigatório para consulta.
-- **relatorio-encerramento-contrato** — infrações em `cliente-despesas.json`.
+- **relatorio-encerramento-contrato** — infrações em `lanza.cliente_despesas`.
 - **cadastro-despesa** — lançamento manual IPVA/licenciamento.
-- **relatorio-prestacao-contas** — consome `parceiro-despesas.json`.
+- **relatorio-prestacao-contas** — consome `lanza.parceiro_despesas`.

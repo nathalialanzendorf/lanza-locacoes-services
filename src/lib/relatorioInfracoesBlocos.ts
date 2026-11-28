@@ -1,6 +1,6 @@
 /**
  * Monta o relatório global de infrações agrupado por tipo (blocos/subgrupos)
- * a partir de database/infracoes.json — mesmo shape de _infracoes_canvas_data.json.
+ * a partir de lanza.infracoes — mesmo shape de _infracoes_canvas_data.json.
  */
 import { loadClientesDb } from "./clientesDb.js";
 import { loadClienteDespesasDb, type ClienteDespesaRegistro } from "./clienteDespesasDb.js";
@@ -80,7 +80,7 @@ const BLOCOS: BlocoDef[] = [
   {
     id: "cliente",
     titulo: "Com locatário vinculado",
-    descricao: "Infrações com cliente identificado em clientes.json — cobráveis do locatário.",
+    descricao: "Infrações com cliente identificado em lanza.clientes — cobráveis do locatário.",
     subgrupos: [
       { id: "cobravel-aberto", titulo: "Cobrável em aberto" },
       { id: "paga-lanza", titulo: "Paga à Lanza" },
@@ -332,7 +332,7 @@ function linhaFromRegistro(
   };
 }
 
-/** Agrupa todas as infrações ativas de infracoes.json por bloco e subgrupo. */
+/** Agrupa todas as infrações ativas de lanza.infracoes por bloco e subgrupo. */
 export function montarRelatorioInfracoesBlocos(): RelatorioInfracoesBlocosDados {
   return montarRelatorioInfracoesBlocosComDados({
     infracoes: loadInfracoesDb().infracoes,
@@ -473,7 +473,7 @@ function montarRelatorioInfracoesBlocosComDados(input: {
   return {
     titulo: "Relatório de infrações",
     geradoEmBr: hojeBr(),
-    fonte: "database/infracoes.json",
+    fonte: "lanza.infracoes",
     totalInfracoes,
     totalPlacas: placas.size,
     totalGeral: round2(totalGeral),

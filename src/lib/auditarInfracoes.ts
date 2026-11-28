@@ -26,9 +26,9 @@ export type AuditoriaInfracoes = {
 };
 
 /**
- * Varre infracoes.json (fonte canônica DETRAN) e lista infrações sem locatário
+ * Varre lanza.infracoes (fonte canônica DETRAN) e lista infrações sem locatário
  * na data da autuação. Desconsidera as anteriores ao início das locações do
- * veículo (campo inicioLocacoes em veiculos.json).
+ * veículo (campo inicioLocacoes em lanza.veiculos).
  */
 export function auditarInfracoesSemCondutor(placaFiltro?: string): AuditoriaInfracoes {
   const db = loadInfracoesDb();
@@ -100,7 +100,7 @@ export function printAuditoriaInfracoes(a: AuditoriaInfracoes): void {
   );
   if (a.placasSemInicio.length) {
     console.log(
-      `  ⚠ sem inicioLocacoes em veiculos.json (não dá p/ filtrar anteriores): ${a.placasSemInicio.join(", ")}`,
+      `  ⚠ sem inicioLocacoes em lanza.veiculos (não dá p/ filtrar anteriores): ${a.placasSemInicio.join(", ")}`,
     );
   }
   for (const i of a.semCondutor) {

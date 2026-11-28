@@ -51,7 +51,7 @@ Cada linha em `plano.linhas[]` vira uma pergunta Sim/Não. Campo `patch` vai par
 
 ### Campo `comprovante` (Rastreame)
 
-Não existe em `cliente-despesas.json`. Após push, se `comprovanteRastreame` estiver preenchido:
+Não existe em `lanza.cliente_despesas`. Após push, se `comprovanteRastreame` estiver preenchido:
 
 1. `fetchGastoById(rastreameId)`
 2. `PUT` com `{ ...gasto, comprovante: "texto" }`

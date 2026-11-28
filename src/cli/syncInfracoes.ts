@@ -141,7 +141,7 @@ TLS interceptado nesta rede: defina DETRAN_SC_TLS_INSECURE=1 (ou RASTREAME_TLS_I
 
   console.log(
     dryRun
-      ? "[dry-run] Sincronizando frota (sem gravar cliente-despesas.json)..."
+      ? "[dry-run] Sincronizando frota (sem gravar lanza.cliente_despesas)..."
       : "Sincronizando infrações DETRAN SC...",
   );
   const results = await sincronizarMultasFrotaDetranSc({

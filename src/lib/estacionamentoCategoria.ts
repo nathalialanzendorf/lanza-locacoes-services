@@ -1,7 +1,7 @@
 /**
  * Estacionamento ← SigaPay
  *
- * - **Categoria** do débito em cliente-despesas.json: `Estacionamento`
+ * - **Categoria** do débito em lanza.cliente_despesas: `Estacionamento`
  * - **Portal** (fonte dos dados): SigaPay — Zona Azul Brasil
  */
 export {

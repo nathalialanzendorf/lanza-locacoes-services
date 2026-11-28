@@ -84,7 +84,7 @@ export function resolverPastaContratoEncerramento(input: EncerramentoInput): str
 export type EncerramentoInput = {
   /** Pasta do contrato no disco (legado). Preferir `contratoId`. */
   pastaContrato?: string;
-  /** UUID do contrato em contratos.json / Postgres. */
+  /** UUID do contrato em lanza.contratos / Postgres. */
   contratoId?: string;
   dataEncerramento: string;
   semanasPagas?: string[];
@@ -602,7 +602,7 @@ export function calcularEncerramentoContrato(input: EncerramentoInput): Encerram
 
   if (fonteDebitos === "abertos-db") {
     avisos.push(
-      "Débitos em aberto lidos de cliente-despesas.json (espelho Rastreame). Linhas CRÉDITO são valor a devolver.",
+      "Débitos em aberto lidos de lanza.cliente_despesas (espelho Rastreame). Linhas CRÉDITO são valor a devolver.",
     );
   } else {
     if (semanasPagasInferidas.length > 0) {
@@ -698,7 +698,7 @@ export function calcularEncerramentoContrato(input: EncerramentoInput): Encerram
   }
   if (!clienteId && !incluirTodas) {
     avisos.push(
-      "Cliente não encontrado em clientes.json; infrações filtradas só por pasta do contrato.",
+      "Cliente não encontrado em lanza.clientes; infrações filtradas só por pasta do contrato.",
     );
   }
 

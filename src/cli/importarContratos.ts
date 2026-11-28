@@ -217,7 +217,7 @@ export async function main(argv: string[]): Promise<void> {
       console.log(`importar-contratos [RAIZ] [--dry-run]
 
 Varre RAIZ (padrão: contratosDir de config/lanza_paths.json) procurando pastas
-"DD.MM.AAAA - Nome" com Contrato*.docx e registra/atualiza database/contratos.json.
+"DD.MM.AAAA - Nome" com Contrato*.docx e registra/atualiza lanza.contratos.
 Idempotente por pastaContrato. --dry-run mostra sem gravar.`);
       return;
     } else if (!a.startsWith("-") && !root) root = path.resolve(a);

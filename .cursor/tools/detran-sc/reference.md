@@ -144,7 +144,7 @@ Debug offline: `--json relatorios/_tmp/_detran_resposta.json`.
 
 Após cada multa sincronizada, o sync tenta baixar o PDF e gravar em `{pastaContrato}/Débitos/`
 e, sem `condutorId`, também em `{pastaVeiculo}/Débitos/`. Campo `pdfArquivo` em
-`cliente-despesas.json`.
+`lanza.cliente_despesas`.
 
 Endpoints tentados (primeiro que devolver `%PDF`):
 

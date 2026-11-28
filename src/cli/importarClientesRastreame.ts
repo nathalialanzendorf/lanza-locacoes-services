@@ -7,7 +7,7 @@ export async function main(argv: string[]): Promise<void> {
     console.log(`Uso:
   importar-clientes-rastreame [--dry-run]
 
-Lista motoristas em rastreame.com.br (/keek/rest/motorista) e grava em database/clientes.json.
+Lista motoristas em rastreame.com.br (/keek/rest/motorista) e grava em lanza.clientes.
 Requer RASTREAME_AUTH (ou login/senha) nas variáveis de ambiente do utilizador — ver .cursor/tools/rastreame/.
 
 --dry-run  Mostra o que seria importado sem gravar.

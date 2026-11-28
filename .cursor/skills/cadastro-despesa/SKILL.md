@@ -1,23 +1,23 @@
 ---
 name: cadastro-despesa
 description: >-
-  CRUD partner vehicle debits in database/parceiro-despesas.json (IPVA, insurance,
+  CRUD partner vehicle debits in lanza.parceiro_despesas (IPVA, insurance,
   maintenance, etc.). Use when registering, editing, or removing expenses in
-  parceiro-despesas.json.
+  lanza.parceiro_despesas.
 ---
 
 # Cadastro de despesa (parceiro)
 
-Cadastra, edita e exclui **débitos do parceiro/dono** em `database/parceiro-despesas.json`.
+Cadastra, edita e exclui **débitos do parceiro/dono** em `lanza.parceiro_despesas`.
 
 ## ⚠️ Acionamento de franquia — **não** é despesa de parceiro
 
 **Acionamento de franquia** é **sempre despesa do cliente** (locatário), **nunca** entra em
-`parceiro-despesas.json` nem na tela **Manutenção** do parceiro (`sync-manutencao`).
+`lanza.parceiro_despesas` nem na tela **Manutenção** do parceiro (`sync-manutencao`).
 
 | Campo | Valor |
 |-------|--------|
-| Onde gravar | `database/cliente-despesas.json` |
+| Onde gravar | `lanza.cliente_despesas` |
 | Categoria interna | **`Manutenção`** |
 | Rastreame | **Gastos Gerais**, tipo **`ALIMENTACAO`** |
 | Skill | **`cadastro-recebimento`** → `gravar-cliente-despesa` + push |
@@ -34,7 +34,7 @@ Mesma regra vale para outras **manutenções cobráveis do locatário** (lavaç�
 
 **Sempre** que o operador pedir um cadastro de despesa, o fluxo é **duas etapas, ambas obrigatórias**:
 
-1. **Salvar** no `database/` (aqui: `parceiro-despesas.json`).
+1. **Salvar** no banco (aqui: `lanza.parceiro_despesas`).
 2. **Enviar ao Rastreame** (push) — despesa de parceiro vai para a tela **Manutenção** via
    `sync-manutencao`.
 
@@ -55,7 +55,7 @@ do Rastreame):
 | Rastreável | Data | Descrição | Tipo | Total | Status |
 |---|---|---|---|---|---|
 
-- **Rastreável:** rótulo do veículo (`rastreameLabel` de `veiculos.json`).
+- **Rastreável:** rótulo do veículo (`rastreameLabel` de `lanza.veiculos`).
 - **Data:** `DD/MM/AAAA`.
 - **Descrição:** texto da despesa.
 - **Tipo:** categoria (`Manutenção`, `Seguro`, `Rastreador`, `IPVA`, `Licenciamento`, `Outros`).
@@ -79,13 +79,13 @@ Fechar com a linha de **Total** somando as despesas.
 1. **Tipo** — `Manutenção`, `Seguro`, `Rastreador`, `IPVA`, `Licenciamento` ou `Outros`.
 2. **Valor** — R$ (ex.: `50,00`).
 3. **Data** — DD/MM/AAAA.
-4. **Veículo** — placa de `database/veiculos.json`.
+4. **Veículo** — placa de `lanza.veiculos`.
 
 Para `Outros`, pedir **descrição** curta. Nos demais, usar o nome do tipo salvo indicação contrária.
 
 ## Workflow
 
-1. Coletar dados (listar placas de `veiculos.json`). Se a placa não existir, avisar e oferecer **cadastro-veiculo**; ainda assim é possível gravar com `veiculoId = null`.
+1. Coletar dados (listar placas de `lanza.veiculos`). Se a placa não existir, avisar e oferecer **cadastro-veiculo**; ainda assim é possível gravar com `veiculoId = null`.
 2. Confirmar resumo antes de gravar.
 3. Executar:
 
@@ -97,7 +97,7 @@ Argumentos: `<categoria> <valor> <data> <placa> [descricao]`
 
 ## Rastreador fixo mensal (lote)
 
-O **rastreador** é uma despesa fixa de parceiro — **não** é um sync (não busca nada externo nem replica no Rastreame), apenas grava localmente em `database/parceiro-despesas.json` para **cada veículo** de `database/veiculos.json`, **por competência (mês)**.
+O **rastreador** é uma despesa fixa de parceiro — **não** é um sync (não busca nada externo nem replica no Rastreame), apenas grava localmente em `lanza.parceiro_despesas` para **cada veículo** de `lanza.veiculos`, **por competência (mês)**.
 
 | Campo | Valor |
 |-------|-------|
@@ -117,11 +117,11 @@ npx tsx src/run.ts gravar-rastreador --dry-run
 > Por defeito: `--desde 01/2026` até o **mês corrente**. Alias legado: `sync-rastreador`.
 > Código: `src/lib/rastreadorFixo.ts`, `src/cli/gravarRastreador.ts`.
 
-Fluxo: correr `gravar-rastreador` (ou `--dry-run` para pré-visualizar) → confirmar resumo `N veículos × M meses` (novos/atualizados/sem alteração). Veículos novos em `veiculos.json` entram automaticamente na próxima execução.
+Fluxo: correr `gravar-rastreador` (ou `--dry-run` para pré-visualizar) → confirmar resumo `N veículos × M meses` (novos/atualizados/sem alteração). Veículos novos em `lanza.veiculos` entram automaticamente na próxima execução.
 
 ## Baixa de débito (lembrete de vencidos)
 
-Despesas **vencidas** de **IPVA/Licenciamento** sem baixa reaparecem como **lembrete** no relatório de prestação de contas (não somam ao total). Para encerrar o lembrete, dar **baixa** quando o débito for pago/resolvido — grava o campo `baixa` (DD/MM/AAAA) em `parceiro-despesas.json`:
+Despesas **vencidas** de **IPVA/Licenciamento** sem baixa reaparecem como **lembrete** no relatório de prestação de contas (não somam ao total). Para encerrar o lembrete, dar **baixa** quando o débito for pago/resolvido — grava o campo `baixa` (DD/MM/AAAA) em `lanza.parceiro_despesas`:
 
 ```bash
 npx tsx src/run.ts gravar-despesa baixa "MLN-0B87" "IPVA" "07/2026"           # quita com a data de hoje
@@ -142,7 +142,7 @@ npx tsx src/run.ts sync-manutencao --placa AVU-6740     # uma placa
 npx tsx src/run.ts sync-manutencao --categoria Rastreador
 ```
 
-Guarda `rastreameManutencaoId` em `parceiro-despesas.json` (com id → PUT/skip; sem id → dedupe por rastreável+info+data e POST). O rastreável vem de `rastreameRastreavelKey` em `veiculos.json`. Ver tool **`.cursor/tools/rastreame/`**.
+Guarda `rastreameManutencaoId` em `lanza.parceiro_despesas` (com id → PUT/skip; sem id → dedupe por rastreável+info+data e POST). O rastreável vem de `rastreameRastreavelKey` em `lanza.veiculos`. Ver tool **`.cursor/tools/rastreame/`**.
 
 ## Idempotência
 
@@ -154,12 +154,12 @@ Guarda `rastreameManutencaoId` em `parceiro-despesas.json` (com id → PUT/skip;
 
 ## Critério de conclusão
 
-- Registro em `database/parceiro-despesas.json` com `id` (UUID da **despesa**) e `veiculoId` = **uuid** do veículo em `veiculos.json` (ou `null` com aviso).
+- Registro em `lanza.parceiro_despesas` com `id` (UUID da **despesa**) e `veiculoId` = **uuid** do veículo em `lanza.veiculos` (ou `null` com aviso).
 
 ## Skills relacionadas
 
 - **cadastro-recebimento** — **despesas do cliente** (incl. **acionamento de franquia** → `Manutenção` / ALIMENTACAO); **não** usar esta skill de parceiro para esses casos.
 - **sync-ipva-licenciamento** — IPVA e Licenciamento em lote; skill **sync-ipva-licenciamento** (tool DETRAN).
 - **sync-seguro** — seguro em lote (valor variável por veículo; **não** confundir com rastreador fixo).
-- **relatorio-prestacao-contas** — consome `parceiro-despesas.json` (rastreador fixo, fallback R$ 50 se faltar).
+- **relatorio-prestacao-contas** — consome `lanza.parceiro_despesas` (rastreador fixo, fallback R$ 50 se faltar).
 - **cadastro-veiculo** — nova placa passa a receber lançamentos de rastreador no próximo `gravar-rastreador`.

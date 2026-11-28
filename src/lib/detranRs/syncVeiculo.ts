@@ -62,7 +62,7 @@ export function loadVeiculosRsParaSync(placaFiltro?: string): VeiculoFrotaRs[] {
   const list = loadVeiculosFrotaRs(placaFiltro);
   if (placaFiltro && list.length === 0) {
     throw new Error(
-      `Placa RS não encontrada (ufRegistro="RS") em veiculos.json: ${placaFiltro}`,
+      `Placa RS não encontrada (ufRegistro="RS") em lanza.veiculos: ${placaFiltro}`,
     );
   }
   return list;

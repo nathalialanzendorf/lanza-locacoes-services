@@ -47,17 +47,17 @@ Fluxos de **negócio** — o agente segue a skill quando o utilizador pede a aç
 - **LGPD:** antecedentes/processos são dados sensíveis de terceiros — a CLI
   **recusa** rodar sem `--base-legal` (ex.: consentimento do locatário). A base
   legal fica gravada no relatório (`relatorios/analise-cadastro/`).
-- **Histórico:** cada análise de cadastro é gravada em `database/analise-cadastro.json`
+- **Histórico:** cada análise de cadastro é gravada em `lanza.triagens`
   (módulo `src/lib/analiseCadastro/triagemDb.ts`), idempotente por `cpf`+data, com
   vínculo `clienteId`. Consultar com `relatorio-analise-cadastro --listar [--cpf] [--com-alerta]`.
-- **Vínculo ao cliente:** a análise espelha o resultado em `database/clientes.json`
+- **Vínculo ao cliente:** a análise espelha o resultado em `lanza.clientes`
   (coluna **`analiseCadastro`**: `aprovado` true/false/null + `dataConsulta`). Decisão
   via `--aprovar`/`--reprovar`. Ao **cadastrar** um cliente, ele **herda** a última
   análise do CPF (mesmo feita antes do cadastro). Fluxo: análise → decisão →
   **`cadastro-cliente`** se aprovado.
 - **Reprovado inativa o cliente:** `aprovado=false` marca `ativo=false` em
-  `clientes.json` (inativação **local**; os syncs não empurram ao Rastreame).
-- **Achados por cliente:** `database/cliente-analise.json` — 1 linha por **CPF ×
+  `lanza.clientes` (inativação **local**; os syncs não empurram ao Rastreame).
+- **Achados por cliente:** `lanza.cliente_analise_registros` — 1 linha por **CPF ×
   site × dia** com o que foi identificado, em qual site e quando (BNMP/PF/TJSC).
 - **Homônimos:** BNMP/TJSC buscam por **nome** — sempre conferir CPF/nascimento
   antes de concluir; o "protocolo" da PF não é prova de condenação.
@@ -69,21 +69,21 @@ Fluxos de **negócio** — o agente segue a skill quando o utilizador pede a aç
 
 ## Roteamento DETRAN por UF (`ufRegistro`)
 
-- O campo **`ufRegistro`** do veículo (`database/veiculos.json`) define **qual DETRAN consultar**:
+- O campo **`ufRegistro`** do veículo (`lanza.veiculos`) define **qual DETRAN consultar**:
   - `SC` ou **ausente** → DETRAN **SC** (`sync-infracoes`, `sync-ipva-licenciamento`).
   - `RS` → DETRAN **RS** (`sync-detran-rs`).
 - Os syncs do SC **pulam** veículos com `ufRegistro` ≠ SC; o `sync-detran-rs` processa **só** `ufRegistro="RS"`. Assim nenhum veículo é consultado no DETRAN errado.
 
 ## Inativação só local (nunca empurrar para o Rastreame)
 
-- **Nunca enviamos inativação ao Rastreame** (regra dos **syncs**). Se o registo está `ativo === false` no nosso `database/`, o **push é pulado** — não chamamos inativar motorista/rastreável no Rastreame.
-- O **pull continua sempre** a atualizar o nosso `database/` com o dado do Rastreame, **independente do status** (ativo ou inativo).
+- **Nunca enviamos inativação ao Rastreame** (regra dos **syncs**). Se o registo está `ativo === false` no nosso banco, o **push é pulado** — não chamamos inativar motorista/rastreável no Rastreame.
+- O **pull continua sempre** a atualizar o nosso banco com o dado do Rastreame, **independente do status** (ativo ou inativo).
 - Aplicado em `sync-cliente` (motoristas) e `sync-veiculo` (rastreáveis): o push processa **só ativos**; inativos ficam `ignorados`.
 
 ### Exceção — ciclo de vida do contrato (cliente/motorista)
 
 - A skill **`cadastro-contrato`** **empurra** a (des)ativação do **cliente** ao Rastreame, porque o status do motorista segue o contrato de locação:
- - **Criar/renovar contrato:** reativa/grava cliente em `clientes.json` (`ativo`, `rastreameMotoristaKey`, `rastreameVinculos[]`) e veículo (`clienteVinculadoId`); espelha no Rastreame (`POST` motorista + vínculo).
+ - **Criar/renovar contrato:** reativa/grava cliente em `lanza.clientes` (`ativo`, `rastreameMotoristaKey`, `rastreameVinculos[]`) e veículo (`clienteVinculadoId`); espelha no Rastreame (`POST` motorista + vínculo).
  - **Encerrar contrato:** remove vínculo local e remoto (`rastreameVinculos[]`, `clienteVinculadoId`, `DELETE …?force=true`); inativa cliente local + Rastreame — **exceto** outro contrato ativo (só desvincula este veículo).
 - O lado Rastreame é **best-effort**: falha de rede/token só gera aviso; a alteração local (fonte da verdade) é sempre aplicada.
 - Implementação: `src/lib/contratoClienteStatus.ts` (chamado por `cadastro-contrato criar`/`renovar`/`encerrar`). Esta exceção **não** vale para `sync-veiculo` (rastreáveis continuam só-local).
@@ -110,16 +110,15 @@ enquanto outro corre:
 - **Rodar em paralelo:** lançar os comandos concorrentemente (não sequencial), respeitando essa ordem de prioridade no arranque, porque os tokens curtos (Pedágio) não podem esperar os syncs longos (Rastreame ~50s) terminarem.
 - DETRAN/Pedágio podem precisar de credenciais frescas (token/sessão capturados no navegador); ver a secção "Set de variáveis de ambiente" abaixo.
 
-## Espelho PostgreSQL — obrigatório em toda gravação
+## PostgreSQL — fonte única dos dados
 
-Sempre que **alterar `database/*.json`** (CLI, skill, API local ou sync Rastreame/DETRAN que grava no DB), o dado **deve** ser espelhado no **PostgreSQL** de produção.
+Os dados (veículos, clientes, parceiros, vínculos, contratos, locações, infrações, despesas, análises) ficam **só no PostgreSQL**, nas tabelas `lanza.*`. A pasta `database/` e os ficheiros `database/*.json` **não existem mais** — não ler, criar nem restaurar.
 
-- **Nunca editar JSON à mão** (`node -e`, editor directo) — usar sempre `save*Db` / `saveJsonDocument` em `src/lib/*Db.ts` ou CLIs (`gravar-despesa`, `cadastro-*`, syncs).
-- **Backend:** com `PGHOST`/`DATABASE_URL` + auth (`PGPASSWORD` local ou OIDC na Vercel), `LANZA_DB_BACKEND=dual` (definido por `scripts/set-postgres-user-env.ps1`). Modo **dual** grava JSON **e** Postgres; localmente o espelho Postgres é **síncrono** (não perde writes ao terminar o CLI). **Sync local:** `PGPASSWORD` via `set-postgres-user-env.ps1 -PromptPassword` — `AWS_ROLE_ARN` (Vercel OIDC) não funciona fora da Vercel.
-- **Rotas HTTP / jobs async:** preferir `save*DbAsync` / `saveJsonDocumentAsync` (já usado em contratos, clientes, veículos; demais *Db têm variantes async).
-- **Recuperação manual** (JSON já alterado fora do fluxo): `npx tsx src/run.ts postgres sync-store parceiro-despesas.json` ou `POST /api/admin/migrar` com `{ "stores": ["…"] }`.
-- **Rastreame:** syncs que gravam local (`sync-recebimentos`, `sync-manutencao`, `sync-cliente`, etc.) passam pelos mesmos `save*Db` — o espelho Postgres aplica-se automaticamente com dual activo.
-- **Git push ≠ Postgres:** commit/push só actualiza o repositório; produção (API Vercel) lê do Postgres — sem espelho, dashboard e API ficam desactualizados.
+- **Gravar sempre pelas camadas existentes:** API Lanza (`scripts/lib/apiLanza.ts`), libs `src/lib/*Db.ts` (`load*DbAsync`, `save*Db`, `editar*Async`, `gravar*Async`) ou CLIs (`gravar-despesa`, `cadastro-*`, syncs). Nunca escrever SQL à mão para dados de negócio.
+- **Backend:** `LANZA_DB_BACKEND=postgres` com `PGHOST`/`DATABASE_URL` + auth (`PGPASSWORD` local ou OIDC na Vercel), definido por `scripts/set-postgres-user-env.ps1`. **Local:** `PGPASSWORD` via `set-postgres-user-env.ps1 -PromptPassword` — `AWS_ROLE_ARN` (Vercel OIDC) não funciona fora da Vercel. Não usar o modo `dual` (gravaria ficheiros JSON de novo).
+- **Scripts que só falam com a API** (ex.: `consultarEstacionamento.ts`, `consultarPedagio.ts`) definem `LANZA_DB_BACKEND=file` só para não abrir conexão Postgres; a leitura e a gravação passam pela API.
+- **Rotas HTTP / jobs async:** preferir as variantes `*Async` das libs `*Db`.
+- **Git push ≠ dados:** commit/push só actualiza o código; produção (API Vercel) lê do Postgres.
 
 ## Set de variáveis de ambiente — sempre permitido
 
@@ -133,6 +132,6 @@ Sempre que **alterar `database/*.json`** (CLI, skill, API local ou sync Rastream
 - **Sync IPVA / licenciamento DETRAN** → **SC**: skill **`sync-ipva-licenciamento`**; **RS** (`ufRegistro="RS"`): CLI **`sync-detran-rs`** (tool `.cursor/tools/detran-rs/`).
 - **Sync pedágios / passagens em aberto** → skill **`sync-pedagios`** (lê tool Pedágio Digital, corre `npx tsx src/run.ts sync-pedagios …`).
 - **Motorista / gastos Rastreame** → skill de cadastro correspondente + tool Rastreame.
-- **Contrato Word/PDF + contratos.json** → skill **`cadastro-contrato`** (`criar` | `renovar` | `encerrar`).
-- **Movimentação operacional** (locado, cliente sem veículo/manutenção, reserva, troca de placa no dia a dia) → skill **`cadastro-movimentacao`** (CLI `locacoes` / `movimentacao`, `database/locacoes.json`).
+- **Contrato Word/PDF + lanza.contratos** → skill **`cadastro-contrato`** (`criar` | `renovar` | `encerrar`).
+- **Movimentação operacional** (locado, cliente sem veículo/manutenção, reserva, troca de placa no dia a dia) → skill **`cadastro-movimentacao`** (CLI `locacoes` / `movimentacao`, `lanza.locacoes`).
 - **MCP:** não usado; integrações são CLI TypeScript em `src/lib/`.

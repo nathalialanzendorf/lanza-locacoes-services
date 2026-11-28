@@ -34,7 +34,7 @@ export const DB_CLIENTES = path.join(REPO_ROOT, "database", "clientes.json");
 
 /**
  * Resultado da análise de cadastro (antecedentes/processos) espelhado no cliente.
- * O detalhe completo fica em database/analise-cadastro.json + relatorios/analise-cadastro/.
+ * O detalhe completo fica em lanza.triagens + relatorios/analise-cadastro/.
  */
 export type AnaliseCadastroCliente = {
   /** Passou na análise? true | false | null (pendente de decisão do operador). */
@@ -45,7 +45,7 @@ export type AnaliseCadastroCliente = {
   alertaGeral: boolean;
   /** Conclusão automática (texto). */
   resumo: string;
-  /** id do registro em database/analise-cadastro.json. */
+  /** id do registro em lanza.triagens. */
   analiseId: string | null;
   /** Caminho do documento legível (.txt). */
   relatorioTxt: string | null;

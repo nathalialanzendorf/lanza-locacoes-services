@@ -1,6 +1,6 @@
 # Tool — DETRAN RS (PROCERGS / pcsdetran)
 
-API REST em [pcsdetran.procergs.com.br](https://pcsdetran.procergs.com.br/) (portal `pcsdetran.rs.gov.br`). Consulta **placa + RENAVAM** de `database/veiculos.json`.
+API REST em [pcsdetran.procergs.com.br](https://pcsdetran.procergs.com.br/) (portal `pcsdetran.rs.gov.br`). Consulta **placa + RENAVAM** de `lanza.veiculos`.
 
 Diferente do DETRAN SC: é **uma única chamada GET** por veículo, **sem ticket nem captcha**.
 
@@ -10,13 +10,13 @@ GET /pcsdetran/rest/veiculos/{PLACA}/?renavam={RENAVAM}&contabiliza=false
 
 | CLI | Destino | Conteúdo |
 |-----|---------|----------|
-| `sync-detran-rs` | `database/parceiro-despesas.json` (IPVA, Licenciamento) | IPVA em aberto + taxa de licenciamento |
+| `sync-detran-rs` | `lanza.parceiro_despesas` (IPVA, Licenciamento) | IPVA em aberto + taxa de licenciamento |
 
 Referência API: [reference.md](reference.md)
 
 ## Quando usar (roteamento por UF)
 
-O campo **`ufRegistro`** do veículo (`database/veiculos.json`) decide a tool:
+O campo **`ufRegistro`** do veículo (`lanza.veiculos`) decide a tool:
 
 - `SC` ou ausente → tool **detran-sc**.
 - `RS` → tool **detran-rs** (esta).
@@ -103,4 +103,4 @@ Relatório de lote: `relatorios/sync/_sync_detran_rs.json`.
 ## Skills relacionadas
 
 - **cadastro-veiculo** — gravar `ufRegistro` e `renavam`.
-- **relatorio-prestacao-contas** — consome `parceiro-despesas.json` (IPVA/Licenciamento, inclusive RS).
+- **relatorio-prestacao-contas** — consome `lanza.parceiro_despesas` (IPVA/Licenciamento, inclusive RS).

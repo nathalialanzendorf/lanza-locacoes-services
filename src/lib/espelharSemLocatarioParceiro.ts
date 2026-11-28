@@ -1,5 +1,5 @@
 /**
- * Infrações e pedágios sem locatário → parceiro-despesas.json (custo do dono).
+ * Infrações e pedágios sem locatário → lanza.parceiro_despesas (custo do dono).
  * Espelho em cliente-despesas é removido; cobrança de locatário não se aplica.
  */
 import {

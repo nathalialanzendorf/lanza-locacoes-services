@@ -1,6 +1,6 @@
 /**
  * Database do histórico de análises de cadastro de locatário
- * (`database/analise-cadastro.json`).
+ * (`lanza.triagens`).
  *
  * Cada execução da skill `relatorio-analise-cadastro` grava aqui um registro com
  * os dados do locatário, a base legal (LGPD), o resultado por fonte e os caminhos
@@ -73,11 +73,11 @@ interface TriagemDb {
 }
 
 const DEFAULT_DESCRICAO =
-  "Histórico de análises de cadastro de locatário (antecedentes criminais / processos). id = uuid; chave natural cpf + dataConsulta (1 por dia). clienteId -> clientes.json. Detalhe completo (achados) fica nos relatórios em relatorios/analise-cadastro/. Gerado pela skill relatorio-analise-cadastro; NÃO contém dados de terceiros sem base legal registrada (LGPD).";
+  "Histórico de análises de cadastro de locatário (antecedentes criminais / processos). id = uuid; chave natural cpf + dataConsulta (1 por dia). clienteId -> lanza.clientes. Detalhe completo (achados) fica nos relatórios em relatorios/analise-cadastro/. Gerado pela skill relatorio-analise-cadastro; NÃO contém dados de terceiros sem base legal registrada (LGPD).";
 
 const DEFAULT_SCHEMA: Record<string, string> = {
   id: "uuid",
-  clienteId: "uuid -> clientes.json (null se o CPF não está cadastrado)",
+  clienteId: "uuid -> lanza.clientes (null se o CPF não está cadastrado)",
   cpf: "CPF só dígitos (11)",
   cpfFormatado: "000.000.000-00",
   nome: "Nome civil consultado",

@@ -1,7 +1,7 @@
 /**
  * Pedágio ← Pedágio Digital
  *
- * - **Categoria** do débito em cliente-despesas.json: `Pedágio`
+ * - **Categoria** do débito em lanza.cliente_despesas: `Pedágio`
  * - **Portal** (fonte dos dados): Pedágio Digital — pedagiodigital.com
  */
 export {

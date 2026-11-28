@@ -49,7 +49,7 @@ export async function main(argv: string[]): Promise<void> {
     else if (a === "-h" || a === "--help") {
       console.log(`sync-ipva-licenciamento [--placa PLACA] [--dry-run] [--delay-ms N]
 
-Sincroniza débitos de IPVA e Licenciamento (DETRAN SC) → database/parceiro-despesas.json.
+Sincroniza débitos de IPVA e Licenciamento (DETRAN SC) → lanza.parceiro_despesas.
 
 A consulta DETRAN exige captcha (Cloudflare Turnstile) por placa → sem frota
 automática. Use por placa:
@@ -101,7 +101,7 @@ TLS interceptado nesta rede: defina DETRAN_SC_TLS_INSECURE=1 (ou RASTREAME_TLS_I
 
   console.log(
     dryRun
-      ? "[dry-run] Sincronizando IPVA/Licenciamento (sem gravar parceiro-despesas.json)..."
+      ? "[dry-run] Sincronizando IPVA/Licenciamento (sem gravar lanza.parceiro_despesas)..."
       : "Sincronizando IPVA/Licenciamento DETRAN SC...",
   );
   const results = await sincronizarDespesasFrotaDetranSc({ dryRun, delayMs });

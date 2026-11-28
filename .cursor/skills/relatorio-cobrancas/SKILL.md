@@ -2,7 +2,7 @@
 name: relatorio-cobrancas
 description: >-
   Gera mensagens de cobrança prontas para WhatsApp a partir de templates e
-  database/cliente-despesas.json. Action /relatorio-cobrancas com parâmetros
+  lanza.cliente_despesas. Action /relatorio-cobrancas com parâmetros
   tipo e escopo (cliente, veículo/placa ou todos). Tipos: pagamento-semanal,
   renegociacao, infracoes, pedagio, estacionamento-rotativo, manutencao.
   Use para cobrança WhatsApp, multa, pedágio, rotativo e pagamento semanal.
@@ -12,7 +12,7 @@ description: >-
 
 Gera o **texto da cobrança** pronto para colar no WhatsApp. Skill **só leitura** (imprime e salva `.txt`); não altera bases.
 
-> **Veículos particulares** (`"particular": true` em `veiculos.json`) **não geram cobrança** — não são de locação (sem locatário). O CLI recusa a placa com erro claro.
+> **Veículos particulares** (`"particular": true` em `lanza.veiculos`) **não geram cobrança** — não são de locação (sem locatário). O CLI recusa a placa com erro claro.
 
 Cada mensagem tem um **modelo próprio** em `templates/cobrancas/`. O CLI lê o template, troca os campos `{...}` por dados do veículo/despesa e salva em `relatorios/_tmp/cobrancas/`.
 
@@ -20,10 +20,10 @@ Cada mensagem tem um **modelo próprio** em `templates/cobrancas/`. O CLI lê o 
 
 | Tipo | Template | Dados |
 |---|---|---|
-| 💰 **semanal** | `semanal-{1..4}-*.txt` | placa + marca/modelo (`veiculos.json`) |
+| 💰 **semanal** | `semanal-{1..4}-*.txt` | placa + marca/modelo (`lanza.veiculos`) |
 | 🅿️ **estacionamento** | `estacionamento-rotativo.txt` | placa (texto fixo SigaPay Área Azul) |
 | 🛣️ **pedagio** | `pedagio.txt` | placa (texto fixo CCR Via Costeira) |
-| 🚦 **multa** | `multa.txt` | infrações em aberto (`cliente-despesas.json`) |
+| 🚦 **multa** | `multa.txt` | infrações em aberto (`lanza.cliente_despesas`) |
 | 🤝 **renegociacao** | `renegociacao.txt` | soma das parcelas em aberto |
 | 🔧 **manutencao** | `manutencao.txt` | soma das manutenções em aberto |
 | 📋 **despesas em aberto** | `despesas-em-aberto.txt` | todas as despesas em aberto do escopo (mensagem dedicada) |
@@ -176,7 +176,7 @@ npx tsx src/run.ts relatorio-cobrancas semanal-atraso --placa RAH-4F54 --vencime
 ```
 
 Sem `--vencimento`, lê despesas **ATRASADO** em aberto do cliente. Valores do contrato ativo
-(`contratos.json`); override com `--valor-semanal` / `--valor-diaria`.
+(`lanza.contratos`); override com `--valor-semanal` / `--valor-diaria`.
 
 Grava `relatorios/_tmp/cobrancas/semanal-atraso-*.md` e `dados-semanal-atraso-*.json`.
 
@@ -274,7 +274,7 @@ O layout de **cobrança** foi **copiado** do de encerramento (tabelas, cartão, 
 
 Detalhes: `templates/canvas/README.md`.
 
-**Todas as despesas em aberto** do escopo entram no relatório (`cliente-despesas.json`, `paga !== true`, ativas). Exclui **quebra de contrato** e **CRÉDITO** (devolução).
+**Todas as despesas em aberto** do escopo entram no relatório (`lanza.cliente_despesas`, `paga !== true`, ativas). Exclui **quebra de contrato** e **CRÉDITO** (devolução).
 
 **Adaptações do layout de cobrança** (face ao encerramento):
 
@@ -312,12 +312,12 @@ Detalhes dos campos JSON: `reference.md` nesta pasta.
 
 ## Ao perguntar o veículo
 
-Sempre que questionar/listar um veículo, informar **placa + marca/modelo + ano** (de `veiculos.json`) — nunca só a placa.
+Sempre que questionar/listar um veículo, informar **placa + marca/modelo + ano** (de `lanza.veiculos`) — nunca só a placa.
 
 ## Antes de cobrar
 
-- **multa:** rodar **sync-infracoes** antes para garantir multas atualizadas em `cliente-despesas.json`.
-- Conferir marca/modelo/cor da placa em `veiculos.json` (preenche `{MARCA_MODELO}` / `{MODELO_COR}`).
+- **multa:** rodar **sync-infracoes** antes para garantir multas atualizadas em `lanza.cliente_despesas`.
+- Conferir marca/modelo/cor da placa em `lanza.veiculos` (preenche `{MARCA_MODELO}` / `{MODELO_COR}`).
 - Os dados de pagamento (PIX/lotérica) são **fixos** nos templates `semanal-*`; editar lá se mudarem.
 
 ## Editar/adicionar modelos
@@ -330,5 +330,5 @@ Todas as mensagens recebem automaticamente um **rodapé em itálico** indicando 
 
 ## Skills relacionadas
 
-- **sync-infracoes** — atualiza multas em `cliente-despesas.json`.
+- **sync-infracoes** — atualiza multas em `lanza.cliente_despesas`.
 - **cadastro-recebimento** — pagamento semanal (Rastreame Gastos Gerais).

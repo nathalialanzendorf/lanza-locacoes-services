@@ -93,5 +93,5 @@ Corpo mínimo (como no site):
 
 ## Integração com relatorio-encerramento-contrato
 
-- **relatorio-encerramento-contrato**: calcula multas, semanas em aberto, diárias e caução a partir do contrato Word + `database/cliente-despesas.json`.
+- **relatorio-encerramento-contrato**: calcula multas, semanas em aberto, diárias e caução a partir do contrato Word + `lanza.cliente_despesas`.
 - **renegociar-debitos**: opera sobre **IDs já lançados no Rastreame**; o operador mapeia valores do fechamento para `gastosIds` e parcelas, ou lança manualmente antes.

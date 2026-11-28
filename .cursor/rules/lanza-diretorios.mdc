@@ -5,7 +5,7 @@ alwaysApply: true
 
 # Diretórios operacionais Lanza
 
-O repositório **Aworklanza** guarda skills, scripts e `database/`. **Documentos, contratos e relatórios** ficam em outra pasta do Dropbox.
+O repositório **Aworklanza** guarda skills e scripts; os dados ficam no PostgreSQL (tabelas `lanza.*`). **Documentos, contratos e relatórios** ficam em outra pasta do Dropbox.
 
 ## Onde procurar (ordem sugerida)
 

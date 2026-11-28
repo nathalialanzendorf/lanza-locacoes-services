@@ -2,8 +2,8 @@
  * (Des)ativação do cliente e vínculo motorista↔rastreável ligados ao ciclo de vida do contrato.
  *
  * Regra de negócio (cadastro-contrato):
- * - Ao **gerar**: ativa cliente, persiste `rastreameMotoristaKey`, vincula em `clientes.json`
- *   (`rastreameVinculos`) e `veiculos.json` (`clienteVinculadoId`); espelha no Rastreame.
+ * - Ao **gerar**: ativa cliente, persiste `rastreameMotoristaKey`, vincula em `lanza.clientes`
+ *   (`rastreameVinculos`) e `lanza.veiculos` (`clienteVinculadoId`); espelha no Rastreame.
  * - Ao **encerrar**: remove vínculo local e remoto; inativa cliente local + Rastreame — exceto
  *   se ainda tiver **outro contrato ativo**.
  *

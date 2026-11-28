@@ -78,7 +78,7 @@ function resolverFiltro(argv: string[]): FiltroAlvosCobranca {
   if (clienteQuery) {
     const c = resolverCliente(clienteQuery);
     if (!c.id) {
-      console.error("Cliente sem id em clientes.json:", c.nome);
+      console.error("Cliente sem id em lanza.clientes:", c.nome);
       process.exit(1);
     }
     return { clienteId: c.id };

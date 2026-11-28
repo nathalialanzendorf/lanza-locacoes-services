@@ -2,7 +2,7 @@
 
 Consulta da **Tabela FIPE** via API pública [parallelum](https://fipe.parallelum.com.br) (`/api/v2/cars`). Sem autenticação. Reutilizável por skills (`cadastro-veiculo`) e por outros fluxos que precisem de marca/modelo/ano/valor FIPE.
 
-Skills que **usam** esta tool: `cadastro-veiculo` (preenche `fipe`, `fipeCodigo`, `fipeModelo`, `fipeValor`, `fipeReferencia` em `database/veiculos.json`).
+Skills que **usam** esta tool: `cadastro-veiculo` (preenche `fipe`, `fipeCodigo`, `fipeModelo`, `fipeValor`, `fipeReferencia` em `lanza.veiculos`).
 
 ## Código (`src/lib/fipe/`)
 
@@ -35,7 +35,7 @@ npx tsx src/run.ts fipe modelos <marcaCode> [filtro...]
 npx tsx src/run.ts fipe anos <marcaCode> <modeloCode> [filtro]
 npx tsx src/run.ts fipe valor <marcaCode> <modeloCode> <anoCode>
 
-# Resolução automática em lote sobre database/veiculos.json:
+# Resolução automática em lote sobre lanza.veiculos:
 npx tsx src/run.ts atualizar-fipe-veiculos [--placa PLACA]
 ```
 

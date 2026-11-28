@@ -183,7 +183,7 @@ async function main(): Promise<void> {
   }
 
   await saveClienteDespesasDbAsync(despesasDb);
-  console.log("\nGravado em database/cliente-despesas.json (+ PostgreSQL se LANZA_DB_BACKEND=postgres).");
+  console.log("\nGravado em lanza.cliente_despesas.");
 }
 
 main().catch((err) => {

@@ -1,20 +1,20 @@
 ---
 name: cadastro-cliente
 description: >-
-  CRUD of rental clients (driver/lessee): create, edit, delete in database/clientes.json
+  CRUD of rental clients (driver/lessee): create, edit, delete in lanza.clientes
   from CNH and address proof. Use when the user asks to register, edit, or remove a
-  client, CNH, motorista, or clientes.json.
+  client, CNH, motorista, or lanza.clientes.
 ---
 
 # Cadastro de cliente — CNH (PDF/imagem)
 
-Skill para **cadastrar, editar e excluir** clientes (motoristas/locatários) em `database/clientes.json`, mantendo o espelho no Rastreame (motorista).
+Skill para **cadastrar, editar e excluir** clientes (motoristas/locatários) em `lanza.clientes`, mantendo o espelho no Rastreame (motorista).
 
 ## Regra de dados (Rastreame × database)
 
 - O **Rastreame** guarda **campos nativos** do motorista: `nome`, `cpf`, `cnh` (número), `categoriaCnh`, `vencimentoCnh`, `contato` (celular/e-mail).
 - Campos da CNH **sem campo nativo** no Rastreame vão para **`observacao`** (texto multilinha com secções **CNH** e **ENDEREÇO**), tanto no `rastreame add` quanto no `sync-motoristas` (push).
-- **Endereço** (comprovante) também vai para **`observacao`**, na secção ENDEREÇO — além de permanecer em `clientes.json`.
+- **Endereço** (comprovante) também vai para **`observacao`**, na secção ENDEREÇO — além de permanecer em `lanza.clientes`.
 - Metadados internos (`analiseCadastro`, `id`, etc.) **só existem na database** — não vão para o Rastreame.
 - No **pull** (`sync-motoristas --pull-only`), `observacao` **não é lida** — a database local continua fonte da verdade dos dados extras.
 
@@ -61,10 +61,10 @@ Rua Manoel Cruz, S/N, Centro, Jaguaruna, Santa Catarina, 88715-000.
 ## Análise de cadastro (coluna `analiseCadastro`)
 
 - Antes de fechar locação, faça a **análise de cadastro** (skill **`relatorio-analise-cadastro`**) do candidato. **Recomendado: análise → decisão → cadastro.**
-- O cliente tem a coluna **`analiseCadastro`** em `clientes.json`: **`aprovado`** (passou? `true`/`false`/`null`=pendente) e **`dataConsulta`** (quando foi feita), além de `alertaGeral`, `resumo`, `analiseId` e `relatorioTxt`.
+- O cliente tem a coluna **`analiseCadastro`** em `lanza.clientes`: **`aprovado`** (passou? `true`/`false`/`null`=pendente) e **`dataConsulta`** (quando foi feita), além de `alertaGeral`, `resumo`, `analiseId` e `relatorioTxt`.
 - **Herança automática:** ao cadastrar (via `merge-cliente`/importação), se já existir uma análise para o **CPF**, o cliente **herda** a última automaticamente — mesmo que a análise tenha sido feita antes do cadastro. Não é preciso re-rodar.
 - **Reprovado nasce inativo:** se a análise herdada/aplicada estiver com `aprovado=false`, o cliente fica **`ativo=false`** (inativação local; o sync não empurra ao Rastreame).
-- **Achados detalhados:** `database/cliente-analise.json` guarda, por **CPF × site × dia**, o que foi identificado em cada portal (BNMP/PF/TJSC). É só leitura/auditoria — preenchido pela skill da análise.
+- **Achados detalhados:** `lanza.cliente_analise_registros` guarda, por **CPF × site × dia**, o que foi identificado em cada portal (BNMP/PF/TJSC). É só leitura/auditoria — preenchido pela skill da análise.
 - Para registrar/mudar a decisão depois: `merge-cliente editar <id|cpf> patch.json` com `{ "analiseCadastro": { "aprovado": true, ... } }`, ou re-rodar a análise com `--aprovar`/`--reprovar`.
 
 ## Operações
@@ -73,13 +73,13 @@ Rua Manoel Cruz, S/N, Centro, Jaguaruna, Santa Catarina, 88715-000.
 |----------|------|
 | **Cadastrar** | Confirmar arquivos → ler → criar no Rastreame (nativo + observação) → sincronizar → enriquecer database |
 | **Editar** | Novo JSON parcial → `merge-cliente` (mesmo CPF); **sync-cliente** replica campos nativos + `observacao` |
-| **Excluir** | Remover entrada do array `clientes` em `clientes.json` (confirmar com operador) |
+| **Excluir** | Remover o cliente de `lanza.clientes` (confirmar com operador) |
 
 ## Fonte de dados
 
 - **CNH:** dados pessoais + CNH.
 - **Comprovante:** CEP, logradouro, número, complemento, bairro, cidade, UF. Telefone e e-mail: do comprovante se houver; senão **perguntar**.
-- **Destino:** `database/clientes.json` (array `clientes`). Schema em `schemaCliente` no próprio arquivo. **`id`** = **uuid** (gerado pelo merge TypeScript); chave natural: **`cpf`**.
+- **Destino:** tabela `lanza.clientes`. **`id`** = **uuid** (gerado pelo merge TypeScript); chave natural: **`cpf`**.
 
 ## Campos a extrair da CNH
 
@@ -100,7 +100,7 @@ Rua Manoel Cruz, S/N, Centro, Jaguaruna, Santa Catarina, 88715-000.
 | `cnh.ear` | ✅ `observacao` (linha extra) | true/false |
 | `cnh.observacoes` | ✅ `observacao` (linha extra) | Observações da CNH |
 | `nacionalidade` | ✅ `observacao` (secção CNH) | Padrão `Brasileiro(a)` se ausente |
-| `endereco.*` | ✅ `observacao` (secção ENDEREÇO) | Também permanece em `clientes.json` |
+| `endereco.*` | ✅ `observacao` (secção ENDEREÇO) | Também permanece em `lanza.clientes` |
 
 > Endereço vem do **comprovante** e é espelhado na secção ENDEREÇO de `observacao`.
 
@@ -164,12 +164,12 @@ Varre `documentosRaiz` (`D:\Dropbox\Aluguel Carros`), pastas `DD.MM.AAAA - Nome`
 
 - Arquivos confirmados antes da leitura; campos legíveis extraídos; confirmação antes de gravar.
 - Motorista no Rastreame com campos nativos **e** `observacao` preenchida conforme formato acima.
-- `database/clientes.json` atualizado (com todos os campos, incluindo endereço), vinculado por `rastreameMotoristaKey`, sem duplicar CPF.
+- `lanza.clientes` atualizado (com todos os campos, incluindo endereço), vinculado por `rastreameMotoristaKey`, sem duplicar CPF.
 
 ## Skills relacionadas
 
 - Skill **relatorio-analise-cadastro** — análise de cadastro (antecedentes/processos) do candidato; preenche a coluna `analiseCadastro` (o cliente a herda no cadastro).
-- Skill **sync-cliente** — sincroniza Rastreame ↔ `clientes.json` (push envia nativos + `observacao`; pull só nativos).
+- Skill **sync-cliente** — sincroniza Rastreame ↔ `lanza.clientes` (push envia nativos + `observacao`; pull só nativos).
 - Tool **Rastreame** (`.cursor/tools/rastreame/`) — comandos no site (motorista, gastos).
-- Skill **cadastro-veiculo** — CRLV → `veiculos.json`.
+- Skill **cadastro-veiculo** — CRLV → `lanza.veiculos`.
 - Skill **cadastro-contrato** — exige cliente e veículo cadastrados (ou cadastra no fluxo).

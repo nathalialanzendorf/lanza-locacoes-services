@@ -1,5 +1,5 @@
 /**
- * Orquestra: ACT/avisos em aberto no SigaPay → cliente-despesas.json
+ * Orquestra: ACT/avisos em aberto no SigaPay → lanza.cliente_despesas
  * (categoria "Estacionamento"), com inferência e confirmação
  * de responsável igual a pedágios e infrações.
  */

@@ -1,5 +1,5 @@
 /**
- * Orquestra: passagens em aberto no pedagiodigital.com → cliente-despesas.json
+ * Orquestra: passagens em aberto no pedagiodigital.com → lanza.cliente_despesas
  * (categoria "Pedágio"), com vínculo de condutor igual ao das infrações e
  * espelho em Gastos Gerais do Rastreame (tipo PEDAGIO) via sync-recebimentos.
  */
@@ -267,7 +267,7 @@ function hamming(a: string, b: string): number {
 
 /**
  * Mapa `placaAntiga` (compacta) → `placa` atual (compacta), a partir de
- * `veiculos.json`. O pedágio às vezes registra a passagem pela placa
+ * `lanza.veiculos`. O pedágio às vezes registra a passagem pela placa
  * pré-Mercosul (ex.: OWN3259 → OWN3C59, QJB0883 → QJB0I83); o vínculo por
  * `placaAntiga` é determinístico (melhor que heurística).
  */

@@ -1,13 +1,13 @@
 ---
 name: sync-cliente
 description: >-
-  Syncs Rastreame motoristas with database/clientes.json. Local DB is source of
+  Syncs Rastreame motoristas with lanza.clientes. Local DB is source of
   truth. Idempotent pull/push. Use for sync cliente, sync motoristas, clientes Rastreame.
 ---
 
-# Sync cliente — Rastreame ↔ clientes.json
+# Sync cliente — Rastreame ↔ lanza.clientes
 
-Sincroniza clientes (motoristas) entre o Rastreame e `database/clientes.json`.
+Sincroniza clientes (motoristas) entre o Rastreame e `lanza.clientes`.
 
 ## Regra de dados (igual à `cadastro-cliente`)
 
@@ -27,8 +27,8 @@ npx tsx src/run.ts sync-motoristas --dry-run --pull-only
 | Opção | Efeito |
 |-------|--------|
 | `--dry-run` | Simula sem gravar local nem chamar POST/PUT |
-| `--pull-only` | Só importa Rastreame → `clientes.json` |
-| `--push-only` | Só exporta `clientes.json` → Rastreame (nativos + `observacao`) |
+| `--pull-only` | Só importa Rastreame → `lanza.clientes` |
+| `--push-only` | Só exporta `lanza.clientes` → Rastreame (nativos + `observacao`) |
 | `--force-pull` | Rastreame sobrescreve o local (espelho exato dos nativos) |
 | `--force-push` | Empurra todos os clientes elegíveis, mesmo já sincronizados |
 

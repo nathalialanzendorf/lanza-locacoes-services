@@ -54,15 +54,15 @@ type LocacoesDb = {
 };
 
 const DEFAULT_DESCRICAO =
-  "Linha do tempo de uso de cada veículo: períodos de locação, reserva e manutenção. id = uuid. veiculoId -> veiculos.json; clienteId -> clientes.json; contratoId -> contratos.json. Consumido por relatorio-prestacao-contas (ganho de locado, desconto de diárias em manutenção, pagamento de diárias de veículo reserva e taxa de controle semanal).";
+  "Linha do tempo de uso de cada veículo: períodos de locação, reserva e manutenção. id = uuid. veiculoId -> lanza.veiculos; clienteId -> lanza.clientes; contratoId -> lanza.contratos. Consumido por relatorio-prestacao-contas (ganho de locado, desconto de diárias em manutenção, pagamento de diárias de veículo reserva e taxa de controle semanal).";
 
 const DEFAULT_SCHEMA: Record<string, string> = {
   id: "uuid",
-  veiculoId: "uuid -> veiculos.json (null se placa não cadastrada)",
+  veiculoId: "uuid -> lanza.veiculos (null se placa não cadastrada)",
   placa: "Placa do veículo (ABC-1D23)",
-  clienteId: "uuid -> clientes.json (null quando reserva/manutenção sem cliente)",
+  clienteId: "uuid -> lanza.clientes (null quando reserva/manutenção sem cliente)",
   condutorNome: "Nome do cliente/locatário (null se sem cliente)",
-  contratoId: "uuid -> contratos.json (opcional; vincula ao contrato de locação)",
+  contratoId: "uuid -> lanza.contratos (opcional; vincula ao contrato de locação)",
   situacao: "reserva | manutencao | locado",
   inicio: "DD/MM/AAAA — início do período",
   fim: "DD/MM/AAAA — término do período (null = em aberto/vigente)",
@@ -73,7 +73,7 @@ const DEFAULT_SCHEMA: Record<string, string> = {
   valorPago:
     "número — valor POR UNIDADE repassado ao parceiro/dono (ex.: 350; na reserva é a diária do veículo substituto). A diferença valorCobrado - valorPago é a taxa de controle da locadora (tipicamente R$ 150/semana em veículo de parceiro). null em manutenção ou frota própria",
   substituiVeiculoId:
-    "uuid -> veiculos.json — veículo que este está substituindo (quando situacao = reserva por manutenção). null caso contrário",
+    "uuid -> lanza.veiculos — veículo que este está substituindo (quando situacao = reserva por manutenção). null caso contrário",
   substituiPlaca:
     "Placa do veículo substituído (espelho de substituiVeiculoId). null caso contrário",
   observacao: "Texto livre (motivo da manutenção, detalhe da reserva, etc.)",
@@ -153,7 +153,7 @@ export function resolveCondutor(
   });
   if (byNome.length === 1) return { id: byNome[0]!.id ?? null, nome: byNome[0]!.nome ?? null };
 
-  // Não casou em clientes.json: guarda o nome informado, sem vínculo.
+  // Não casou em lanza.clientes: guarda o nome informado, sem vínculo.
   return { id: null, nome: r };
 }
 
@@ -277,9 +277,9 @@ function applyGravarLocacao(db: LocacoesDb, input: LocacaoInput): GravarLocacaoR
   const comValores = input.situacao !== CategoriaMovimentacao.Manutencao;
 
   const avisos: string[] = [];
-  if (!veiculoId) avisos.push("placa não cadastrada em veiculos.json");
+  if (!veiculoId) avisos.push("placa não cadastrada em lanza.veiculos");
   if (refCliente && !condutor.id) {
-    avisos.push("cliente não encontrado em clientes.json (gravado só pelo nome)");
+    avisos.push("cliente não encontrado em lanza.clientes (gravado só pelo nome)");
   }
 
   const base: Omit<LocacaoRegistro, "id" | "cadastradoEm"> = {
@@ -656,7 +656,7 @@ export type SugerirOpts = {
 };
 
 /**
- * Agrega `locacoes.json` num período para SUGERIR à prestação de contas:
+ * Agrega `lanza.locacoes` num período para SUGERIR à prestação de contas:
  * ganho/repasse/taxa dos segmentos `locado`, dias e desconto de `manutencao`,
  * e diárias a pagar de `reserva`. Não grava nada (só leitura).
  */

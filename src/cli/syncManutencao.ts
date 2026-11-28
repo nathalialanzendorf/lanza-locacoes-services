@@ -1,5 +1,5 @@
 /**
- * Espelha despesas de parceiro (parceiro-despesas.json) na tela Manutenção do Rastreame.
+ * Espelha despesas de parceiro (lanza.parceiro_despesas) na tela Manutenção do Rastreame.
  *
  * Uso:
  *   npx tsx src/run.ts sync-manutencao [--placa PLACA] [--categoria CAT] [--dry-run]
@@ -16,7 +16,7 @@ export async function main(argv: string[]): Promise<void> {
     console.log(`Uso:
   sync-manutencao [--placa PLACA] [--categoria CAT] [--dry-run]
 
-Espelha despesas de parceiro (parceiro-despesas.json) na tela Manutenção do Rastreame.
+Espelha despesas de parceiro (lanza.parceiro_despesas) na tela Manutenção do Rastreame.
   --placa PLACA      Filtra por placa
   --categoria CAT    Filtra por categoria (Seguro, Rastreador, IPVA, Licenciamento, ...)
   --dry-run          Simula sem POST/PUT no Rastreame

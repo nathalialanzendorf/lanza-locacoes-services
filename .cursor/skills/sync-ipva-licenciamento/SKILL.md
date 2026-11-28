@@ -1,14 +1,14 @@
 ---
 name: sync-ipva-licenciamento
 description: >-
-  Syncs IPVA and Licenciamento debits from DETRAN SC into database/parceiro-despesas.json
+  Syncs IPVA and Licenciamento debits from DETRAN SC into lanza.parceiro_despesas
   for partner accountability. Uses tool .cursor/tools/detran-sc/.
   Use when syncing IPVA, licenciamento, débitos proprietário DETRAN, or before relatorio-prestacao-contas.
 ---
 
-# Sync IPVA / licenciamento — DETRAN SC → parceiro-despesas.json
+# Sync IPVA / licenciamento — DETRAN SC → lanza.parceiro_despesas
 
-Skill de **negócio**: trazer **IPVA** e **Licenciamento** do DETRAN SC para `database/parceiro-despesas.json` (despesas do **parceiro/dono**). Alimenta **relatorio-prestacao-contas**.
+Skill de **negócio**: trazer **IPVA** e **Licenciamento** do DETRAN SC para `lanza.parceiro_despesas` (despesas do **parceiro/dono**). Alimenta **relatorio-prestacao-contas**.
 
 **Execução técnica** (auth, API, classificação de `debitos[]`): tool **`.cursor/tools/detran-sc/`** — ler [README.md](../../tools/detran-sc/README.md) e [ipva-licenciamento.md](../../tools/detran-sc/ipva-licenciamento.md) antes de correr a CLI.
 
@@ -17,7 +17,7 @@ Skill de **negócio**: trazer **IPVA** e **Licenciamento** do DETRAN SC para `da
 Esta skill cobre **ambos os DETRANs**, roteando por **`ufRegistro`** do veículo:
 
 - `SC` ou ausente → tool **`.cursor/tools/detran-sc/`** (fluxo com ticket/captcha desta skill).
-- `RS` → tool **`.cursor/tools/detran-rs/`** (CLI `sync-detran-rs`, uma chamada GET sem captcha; grava IPVA/Licenciamento em `parceiro-despesas.json` igual ao SC).
+- `RS` → tool **`.cursor/tools/detran-rs/`** (CLI `sync-detran-rs`, uma chamada GET sem captcha; grava IPVA/Licenciamento em `lanza.parceiro_despesas` igual ao SC).
 
 O CLI `sync-ipva-licenciamento` roteia sozinho: `--placa` de veículo RS é delegada à tool RS; na frota, processa SC e depois RS. Guarda-chuvas: **`sync-detran-sc`** (infrações + IPVA/Lic. SC) e **`sync-detran-rs`** (tudo do RS).
 
@@ -39,7 +39,7 @@ Mesma resposta API que **sync-infracoes**, destinos diferentes:
 
 ## Sem placa = TODOS os veículos (frota)
 
-`sync-ipva-licenciamento` **sem `--placa` processa todos os veículos ativos** do `database`, roteando por UF.
+`sync-ipva-licenciamento` **sem `--placa` processa todos os veículos ativos** do banco, roteando por UF.
 
 ### RS (`ufRegistro="RS"`) — automático
 
@@ -103,7 +103,7 @@ npx tsx src/run.ts sync-manutencao --categoria IPVA --dry-run
 |-------|-------|
 | `categoria` | `IPVA` ou `Licenciamento` |
 | `origem` | `detran-sc/debitos/{PLACA}/{categoria}/{id}` |
-| Ficheiro | `database/parceiro-despesas.json` |
+| Tabela | `lanza.parceiro_despesas` |
 
 ## IPVA: cota única + parcelas (ambas gravadas)
 
@@ -119,10 +119,10 @@ Detalhes: [reference.md](reference.md) e `.cursor/tools/detran-sc/`.
 
 ## Rastreame (tela Manutenção)
 
-Como toda despesa de parceiro, IPVA/Licenciamento são espelhados na tela **Manutenção** do Rastreame via **`sync-manutencao`** (push idempotente). O rastreável é resolvido pela placa (`rastreameRastreavelKey` em `veiculos.json`). Ver tool **`.cursor/tools/rastreame/`**.
+Como toda despesa de parceiro, IPVA/Licenciamento são espelhados na tela **Manutenção** do Rastreame via **`sync-manutencao`** (push idempotente). O rastreável é resolvido pela placa (`rastreameRastreavelKey` em `lanza.veiculos`). Ver tool **`.cursor/tools/rastreame/`**.
 
 ## Skills relacionadas
 
-- **sync-infracoes** — multas → `cliente-despesas.json` (espelho em **Gastos Gerais** via `sync-gastos-gerais`).
-- **relatorio-prestacao-contas** — consome `parceiro-despesas.json`.
+- **sync-infracoes** — multas → `lanza.cliente_despesas` (espelho em **Gastos Gerais** via `sync-gastos-gerais`).
+- **relatorio-prestacao-contas** — consome `lanza.parceiro_despesas`.
 - **cadastro-despesa** — CRUD manual de despesas do parceiro.

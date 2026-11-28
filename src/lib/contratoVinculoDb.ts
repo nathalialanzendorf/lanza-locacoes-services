@@ -1,5 +1,5 @@
 /**
- * Espelho local do vínculo motorista↔rastreável (Rastreame) em clientes.json e veiculos.json.
+ * Espelho local do vínculo motorista↔rastreável (Rastreame) em lanza.clientes e lanza.veiculos.
  */
 import {
   editarCliente,

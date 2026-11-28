@@ -2,11 +2,11 @@
 name: cadastro-contrato
 description: >-
   CRUD de contratos de locação Lanza com ação obrigatória criar | renovar | encerrar:
-  gerar Word/PDF, sincronizar database/contratos.json, efetivar encerramento e vínculo
+  gerar Word/PDF, sincronizar lanza.contratos, efetivar encerramento e vínculo
   cliente↔veículo (local + Rastreame). Antes de gerar, confirmar com o operador como
   será pago o caução e a 1ª semana (integral ou parcelado). Use when the user asks
   contrato, locação, gerar contrato, renovação, encerrar contrato (efetivar), ou
-  database/contratos.json.
+  lanza.contratos.
 ---
 
 # Cadastro de contrato de locação
@@ -36,9 +36,9 @@ A pasta `DD.MM.AAAA - Nome` do contrato **deve ficar dentro da pasta do veículo
 **nunca na raiz** `Aluguel Carros`.
 
 - O gerador resolve o destino por: `--contratos-dir` explícito → **`pastaVeiculo`** do veículo
-  (em `database/veiculos.json`) → raiz padrão. Ou seja, ele só acerta a pasta sozinho se o
+  (em `lanza.veiculos`) → raiz padrão. Ou seja, ele só acerta a pasta sozinho se o
   veículo tiver o campo `pastaVeiculo` preenchido.
-- **Antes de gerar, confirme** que o veículo tem `pastaVeiculo` em `veiculos.json`.
+- **Antes de gerar, confirme** que o veículo tem `pastaVeiculo` em `lanza.veiculos`.
   - **Se faltar:** preencha com o nome da pasta do veículo (ex.: `"Felipe - FORD FOCUS 2013-2014"`,
     relativo à raiz; também aceita caminho absoluto) **ou** passe `--contratos-dir "…\Pasta do veículo"`.
   - Nunca gere na raiz: se cair na raiz, **mova** a pasta para dentro do veículo e **re-sincronize**
@@ -53,7 +53,7 @@ A pasta `DD.MM.AAAA - Nome` do contrato **deve ficar dentro da pasta do veículo
 | **`criar`** | `cadastro-contrato criar …` | v1 — pasta Word/PDF + registro + vínculo cliente↔veículo |
 | **`renovar`** | `cadastro-contrato renovar …` | v2+ — exige contrato anterior **encerrado** do mesmo par |
 | **`encerrar`** | `cadastro-contrato encerrar …` | `status=encerrado`, remove vínculo, inativa cliente |
-| *(aux.)* sincronizar | `cadastro-contrato sincronizar <pasta>` | Re-lê Word → `contratos.json` |
+| *(aux.)* sincronizar | `cadastro-contrato sincronizar <pasta>` | Re-lê Word → `lanza.contratos` |
 | *(aux.)* excluir | `cadastro-contrato excluir …` | Remove registro (não apaga pasta) |
 
 ### Validação criar vs renovar
@@ -61,7 +61,7 @@ A pasta `DD.MM.AAAA - Nome` do contrato **deve ficar dentro da pasta do veículo
 - **`criar`:** falha se já existir **qualquer** contrato anterior do mesmo cliente+placa, ou se houver contrato **ativo**.
 - **`renovar`:** falha se **não** houver contrato anterior, ou se o anterior ainda estiver **ativo** (encerre primeiro).
 
-### Campos de encerramento (`contratos.json`)
+### Campos de encerramento (`lanza.contratos`)
 
 | Campo | Valores |
 |-------|---------|
@@ -77,12 +77,12 @@ A pasta `DD.MM.AAAA - Nome` do contrato **deve ficar dentro da pasta do veículo
 ## Status do cliente segue o contrato (local + Rastreame)
 
 O status do **cliente/motorista** e o **vínculo motorista↔veículo** acompanham o ciclo de
-vida do contrato e são refletidos **no `database/clientes.json` E no Rastreame** (exceção
+vida do contrato e são refletidos **no `lanza.clientes` E no Rastreame** (exceção
 autorizada à regra "Inativação só local" — ver `.cursor/rules/lanza-tools.mdc`):
 
 ### Database local (fonte da verdade)
 
-| Ação | `clientes.json` | `veiculos.json` |
+| Ação | `lanza.clientes` | `lanza.veiculos` |
 |------|-----------------|-----------------|
 | `criar` / `renovar` | `ativo: true`, `rastreameMotoristaKey`, entrada em `rastreameVinculos[]` | `clienteVinculadoId` |
 | `encerrar` | remove item de `rastreameVinculos[]`; `ativo: false` se sem outro contrato | `clienteVinculadoId: null` |
@@ -170,7 +170,7 @@ Só **depois** da confirmação explícita do operador (Sim / correto), montar a
 ## Fluxo do agente — `criar`
 
 1. **Identificar** placa e cliente (nome ou CPF).
-2. **Buscar** em `database/veiculos.json` e `database/clientes.json`.
+2. **Buscar** em `lanza.veiculos` e `lanza.clientes`.
 3. **Se não existir:** skills **cadastro-veiculo** / **cadastro-cliente**.
 4. **Conferir `pastaVeiculo`** do veículo (ver ⚠️ acima).
 5. **Confirmar** que é **primeiro contrato** do par (v1) — senão usar **`renovar`**.
@@ -190,7 +190,7 @@ npx tsx src/run.ts cadastro-contrato criar --placa PLACA --cpf CPF --semana VALO
 ## Fluxo do agente — `renovar`
 
 1. Mesmos passos de onboarding (placa, cliente, `pastaVeiculo`).
-2. **Confirmar** que o contrato **anterior está encerrado** (`contratos.json`).
+2. **Confirmar** que o contrato **anterior está encerrado** (`lanza.contratos`).
 3. **Confirmação obrigatória** — caução e pagamento semanal (mesma secção de `criar`).
 4. **Executar:**
 
@@ -229,8 +229,8 @@ npx tsx src/run.ts importar-contratos
 
 | Flag | Obrigatório | Descrição |
 |------|-------------|-----------|
-| `--placa` | sim | Placa em `veiculos.json` |
-| `--cpf` ou `--cliente` | sim | Locatário em `clientes.json` |
+| `--placa` | sim | Placa em `lanza.veiculos` |
+| `--cpf` ou `--cliente` | sim | Locatário em `lanza.clientes` |
 | `--semana` | sim | Valor semanal (R$) |
 | `--caucao` | sim | Caução (R$) |
 | `--periodo` | não | `3 meses` (padrão), `6 meses`, `1 ano`, etc. |
@@ -301,7 +301,7 @@ npx tsx src/run.ts cadastro-contrato criar "relatorios/_dados_contrato_tmp.json"
 
 ## Idempotência
 
-- **`sincronizar`:** chave `pastaContrato` — reexecutar **atualiza** `contratos.json`, não duplica.
+- **`sincronizar`:** chave `pastaContrato` — reexecutar **atualiza** `lanza.contratos`, não duplica.
 - **`criar`/`renovar`:** cria ficheiros Word/PDF; repetir pode sobrescrever na mesma pasta (confirmar com operador).
 - Ver [`_idempotencia.md`](../_idempotencia.md).
 

@@ -1,5 +1,5 @@
 /**
- * Sincronização bidirecional: rastreáveis (Rastreame) ↔ database/veiculos.json.
+ * Sincronização bidirecional: rastreáveis (Rastreame) ↔ lanza.veiculos.
  * A base local é fonte da verdade; alterações locais replicam no Rastreame.
  */
 import { sincronizarFipeVeiculos } from "../fipe/index.js";
@@ -136,7 +136,7 @@ function numeroOpt(x: unknown): number | undefined {
 
 /**
  * Mapeia o **detalhe** do rastreável (GET /rastreavel/{id}) para os campos do
- * CRV-e em veiculos.json. O detalhe traz marca/modelo/ano/chassi/renavam/cor,
+ * CRV-e em lanza.veiculos. O detalhe traz marca/modelo/ano/chassi/renavam/cor,
  * que não existem na listagem.
  */
 function rastreavelDetalheToInput(d: Rastreavel): UpsertRastreavelInput | null {

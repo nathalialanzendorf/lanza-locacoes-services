@@ -117,7 +117,7 @@ Return: exit codes, boletos novos/atualizados, placas sem veículo, push manuten
 
 ## Conflitos de escrita
 
-Vários agentes podem tocar `cliente-despesas.json` ou `parceiro-despesas.json`. Em produção isso é aceitável (idempotente); se houver erro de I/O, re-rodar o agente afetado.
+Vários agentes podem tocar `lanza.cliente_despesas` ou `lanza.parceiro_despesas`. Em produção isso é aceitável (idempotente); se houver erro de I/O, re-rodar o agente afetado.
 
 ## Relatórios úteis pós-sync
 

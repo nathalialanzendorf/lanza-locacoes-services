@@ -8,7 +8,7 @@ description: >-
 
 # Sync FIPE — PostgreSQL
 
-Consulta a API FIPE e grava em `lanza.veiculo_fipe` (não usa `veiculos.json`).
+Consulta a API FIPE e grava em `lanza.veiculo_fipe` (não usa `lanza.veiculos`).
 
 **Separado** de `sync-rastreaveis` (Rastreame). Rode após importar veículos novos.
 
