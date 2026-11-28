@@ -63,7 +63,7 @@ const SEM_PARCEIRO = "Sem parceiro";
 /** Ajustes manuais de parceiro por placa. Têm prioridade sobre o vínculo da API. */
 const PARCEIRO_MANUAL: Record<string, string> = {
   IXT7I93: "Jonys",
-  IWP5G63: "Luiz Paulo",
+  IWP5G63: "Luiz",
 };
 
 /** Placa antiga → placa atual (Mercosul). As passagens da antiga entram no veículo atual. */
@@ -230,11 +230,6 @@ function preencherVermelho(row: ExcelJS.Row, colunas: number): void {
   }
 }
 
-/** Nome curto usado nas mensagens do WhatsApp (não altera a planilha). */
-const NOME_NA_MENSAGEM: Record<string, string> = {
-  "Ana Claudia Pereira Lanzendorf": "Ana Claudia Lanzendorf",
-};
-
 function reais(valor: number): string {
   return `R$ ${valor.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
@@ -288,7 +283,7 @@ function montarMensagens(
 ): { resumo: string; detalhado: string } {
   const parceiros = [...porParceiro.entries()]
     .map(([nome, porPlaca]) => ({
-      nome: NOME_NA_MENSAGEM[nome] ?? nome,
+      nome,
       placas: [...porPlaca.entries()]
         .filter(([, l]) => l.length > 0)
         .sort(([a], [b]) => a.localeCompare(b)),

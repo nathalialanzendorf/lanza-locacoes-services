@@ -951,10 +951,10 @@ const RESUMO_SEM_INDICACAO: [string, string, string][] = [
   ["Baiano", "RLA1G81", "Peugeot/2008"],
   ["Felipe", "OZC0B50", "Ford/Focus"],
   ["Jonys", "IXT7I93", "Renault/Sandero"],
-  ["Luiz Paulo", "IWP5G63", "Renault/Sandero"],
-  ["Luiz Paulo", "IVP8D76", "Hyundai/HB20"],
-  ["Luiz Paulo", "MLX2H34", "Hyundai/HB20"],
-  ["Luiz Paulo", "RAH4F54", "Fiat/Mobi"],
+  ["Luiz", "IWP5G63", "Renault/Sandero"],
+  ["Luiz", "IVP8D76", "Hyundai/HB20"],
+  ["Luiz", "MLX2H34", "Hyundai/HB20"],
+  ["Luiz", "RAH4F54", "Fiat/Mobi"],
 ];
 
 /** Data de hoje no formato dd/mm/aaaa (usada nos títulos das mensagens). */
