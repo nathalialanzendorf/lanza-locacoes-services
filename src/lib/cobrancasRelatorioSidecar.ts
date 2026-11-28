@@ -47,7 +47,6 @@ import {
   ROTULO_TIPO_COBRANCA,
   type FiltroAlvosCobranca,
   type ModoCanvasCobranca,
-  type TipoCobrancaAction,
 } from "./cobrancasAlvos.js";
 import {
   CategoriaDespesaCliente,
@@ -1282,7 +1281,7 @@ export function montarCobrancaSimplesSidecar(
     }
   }
 
-  const ordem = opts.tiposSolicitados.map((t) => ROTULO_TIPO_COBRANCA[t]);
+  const ordem: string[] = opts.tiposSolicitados.map((t) => ROTULO_TIPO_COBRANCA[t]);
   const grupos = ordenarGruposSimples([...porTipo.values()]).sort(
     (a, b) => ordem.indexOf(a.titulo) - ordem.indexOf(b.titulo),
   );

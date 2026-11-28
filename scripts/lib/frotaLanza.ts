@@ -48,6 +48,7 @@ type ApiVeiculo = {
   ufRegistro?: string | null;
   marcaModelo?: string | null;
   modelo?: string | null;
+  tipoFrota?: string | null;
 };
 type ApiParceiro = { id?: string; nome?: string | null };
 type ApiVinculo = { veiculoId?: string; parceiroId?: string };

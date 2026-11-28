@@ -7,7 +7,7 @@ import { loadVeiculosDb, loadVeiculosDbAsync, saveVeiculosDb, saveVeiculosDbAsyn
  * Categorias que indicam que o veículo já estava em locação (posse de um
  * locatário). A data mais antiga entre elas é o "início das locações".
  */
-const CATEGORIAS_LOCACAO = new Set([
+const CATEGORIAS_LOCACAO: ReadonlySet<string> = new Set([
   CategoriaDespesaCliente.LocacaoSemanal,
   CategoriaDespesaCliente.Caucao,
   CategoriaDespesaCliente.Diaria,

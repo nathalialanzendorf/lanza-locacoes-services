@@ -22,6 +22,7 @@ export const TipoCobrancaAction = {
 
 export type TipoCobrancaActionValor =
   (typeof TipoCobrancaAction)[keyof typeof TipoCobrancaAction];
+export type TipoCobrancaAction = TipoCobrancaActionValor;
 
 export const TIPOS_COBRANCA_ACTION = Object.values(TipoCobrancaAction);
 

@@ -20,8 +20,7 @@ import {
   type TipoLocacaoValor,
 } from "./domain/tipoLocacao.js";
 
-export type { CategoriaMovimentacaoValor as SituacaoLocacao, SituacaoLocacaoValor };
-export type { TipoLocacaoValor as TipoLocacao };
+export type { SituacaoLocacaoValor };
 export { CategoriaMovimentacao, SituacaoLocacao, TipoLocacao };
 
 export const DB_LOCACOES = path.join(REPO_ROOT, "database", "locacoes.json");

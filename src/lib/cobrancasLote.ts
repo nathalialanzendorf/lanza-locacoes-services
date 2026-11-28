@@ -20,7 +20,6 @@ import {
   listarAlvosCobranca,
   type AlvoCobranca,
   type FiltroAlvosCobranca,
-  type TipoCobrancaAction,
 } from "./cobrancasAlvos.js";
 import type { CobrancasDbContext } from "./cobrancasDbContext.js";
 import { cobrancasRuntimeContratos, cobrancasRuntimeDespesas } from "./cobrancasDbContext.js";

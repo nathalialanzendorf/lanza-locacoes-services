@@ -79,7 +79,7 @@ TLS interceptado nesta rede: defina DETRAN_SC_TLS_INSECURE=1 (ou RASTREAME_TLS_I
       console.error("Com --json é obrigatório informar --placa");
       process.exit(1);
     }
-    printResumo(processarDespesasDetranSc(placa, JSON.parse(fs.readFileSync(path.resolve(jsonIn), "utf8")), { dryRun }));
+    printResumo(await processarDespesasDetranSc(placa, JSON.parse(fs.readFileSync(path.resolve(jsonIn), "utf8")), { dryRun }));
     return;
   }
 

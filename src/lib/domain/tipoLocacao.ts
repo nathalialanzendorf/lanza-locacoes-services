@@ -6,6 +6,7 @@ export const TipoLocacao = {
 } as const;
 
 export type TipoLocacaoValor = (typeof TipoLocacao)[keyof typeof TipoLocacao];
+export type TipoLocacao = TipoLocacaoValor;
 
 export const TIPOS_LOCACAO_VALIDOS = new Set<string>(Object.values(TipoLocacao));
 

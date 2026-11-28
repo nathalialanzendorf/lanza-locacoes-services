@@ -65,7 +65,7 @@ function inferirCondutorId(
 
   const dParaInferencia: ClienteDespesaRegistro = {
     ...d,
-    condutorId: clienteExiste(d.condutorId, clienteIds) ? d.condutorId : undefined,
+    condutorId: clienteExiste(d.condutorId, clienteIds) ? d.condutorId : null,
     condutorNaoIdentificado: false,
     condutorConfirmado: false,
   };

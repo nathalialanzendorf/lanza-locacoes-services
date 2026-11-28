@@ -23,6 +23,7 @@ export const SituacaoLocacao = CategoriaMovimentacao;
 
 /** @deprecated Use {@link CategoriaMovimentacaoValor}. */
 export type SituacaoLocacaoValor = CategoriaMovimentacaoValor;
+export type SituacaoLocacao = SituacaoLocacaoValor;
 
 /** @deprecated Use {@link CATEGORIAS_MOVIMENTACAO_VALIDAS}. */
 export const SITUACOES_LOCACAO_VALIDAS = CATEGORIAS_MOVIMENTACAO_VALIDAS;

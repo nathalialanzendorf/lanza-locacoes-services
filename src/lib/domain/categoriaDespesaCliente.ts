@@ -17,7 +17,7 @@ export type CategoriaDespesaClienteValor =
   (typeof CategoriaDespesaCliente)[keyof typeof CategoriaDespesaCliente];
 
 /** Categorias replicadas em Gastos Gerais (Rastreame, tipo OUTROS). */
-export const CATEGORIAS_SYNC_RASTREAME = new Set<CategoriaDespesaClienteValor>([
+export const CATEGORIAS_SYNC_RASTREAME: ReadonlySet<string> = new Set<CategoriaDespesaClienteValor>([
   CategoriaDespesaCliente.LocacaoSemanal,
   CategoriaDespesaCliente.Outros,
   CategoriaDespesaCliente.Caucao,

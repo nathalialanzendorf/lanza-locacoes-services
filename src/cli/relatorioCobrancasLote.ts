@@ -25,7 +25,6 @@ import {
   TIPOS_COBRANCA_ACTION,
   listarEscoposContratosAtivosCobranca,
   type FiltroAlvosCobranca,
-  type TipoCobrancaAction,
 } from "../lib/cobrancasAlvos.js";
 import { COBRANCAS_OUT_DIR } from "../lib/cobrancas.js";
 import { loadClientesDb } from "../lib/clientesDb.js";

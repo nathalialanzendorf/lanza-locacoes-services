@@ -51,11 +51,9 @@ import {
   TipoCobrancaAction,
   TIPOS_COBRANCA_ACTION,
   RotuloTipoCobrancaAction,
-  type TipoCobrancaActionValor,
 } from "./domain/index.js";
 
-export type TipoCobrancaAction = TipoCobrancaActionValor;
-export { TIPOS_COBRANCA_ACTION };
+export { TipoCobrancaAction, TIPOS_COBRANCA_ACTION };
 /** @deprecated Prefer {@link RotuloTipoCobrancaAction} */
 export const ROTULO_TIPO_COBRANCA = RotuloTipoCobrancaAction;
 

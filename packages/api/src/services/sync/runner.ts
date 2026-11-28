@@ -222,7 +222,9 @@ async function runRastreaveis(opts: SyncRastreaveisOpts) {
 }
 
 async function runFipe(opts: SyncFipeOpts) {
-  let data: Awaited<ReturnType<typeof fipeService.atualizarFipeFrota>>;
+  let data:
+    | Awaited<ReturnType<typeof fipeService.atualizarFipeFrota>>
+    | Awaited<ReturnType<typeof fipeService.atualizarFipeVeiculo>>;
   if (opts.placa?.trim()) {
     data = await fipeService.atualizarFipeVeiculo(opts.placa.trim());
   } else if (opts.faltantes) {
@@ -230,7 +232,7 @@ async function runFipe(opts: SyncFipeOpts) {
   } else {
     data = await fipeService.atualizarFipeFrota(opts.onProgress);
   }
-  return { ...data, alteracoes: alteracoesFromFipe(data) };
+  return { ...data, alteracoes: "resultados" in data ? alteracoesFromFipe(data) : [] };
 }
 
 async function runRecebimentos(opts: SyncRecebimentosOpts) {
@@ -248,7 +250,7 @@ async function runPedagios(opts: SyncPedagiosOpts) {
   const report = (
     done: number,
     total: number,
-    extra?: Pick<JobProgress, "sucesso" | "falhas" | "fase">,
+    extra?: Partial<Pick<JobProgress, "sucesso" | "falhas" | "fase">>,
   ) => {
     opts.onProgress?.({
       total,
@@ -364,7 +366,7 @@ async function runEstacionamento(opts: SyncEstacionamentoOpts) {
   const report = (
     done: number,
     total: number,
-    extra?: Pick<JobProgress, "sucesso" | "falhas" | "fase">,
+    extra?: Partial<Pick<JobProgress, "sucesso" | "falhas" | "fase">>,
   ) => {
     opts.onProgress?.({
       total,
@@ -475,7 +477,7 @@ async function runInfracoes(opts: SyncDetranScOpts) {
   const report = (
     done: number,
     total: number,
-    extra?: Pick<JobProgress, "sucesso" | "falhas" | "fase">,
+    extra?: Partial<Pick<JobProgress, "sucesso" | "falhas" | "fase">>,
   ) => {
     opts.onProgress?.({
       total,
@@ -614,7 +616,7 @@ async function runIpvaLicenciamento(opts: SyncDetranScOpts) {
   const report = (
     done: number,
     total: number,
-    extra?: Pick<JobProgress, "sucesso" | "falhas" | "fase">,
+    extra?: Partial<Pick<JobProgress, "sucesso" | "falhas" | "fase">>,
   ) => {
     opts.onProgress?.({
       total,

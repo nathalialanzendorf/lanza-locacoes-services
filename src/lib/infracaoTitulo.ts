@@ -68,7 +68,7 @@ export function descricaoInfracaoCliente(
 }
 
 /** Heurística: descrição já no padrão de cobrança (novo ou legado Multa). */
-export function pareceDescricaoInfracaoCobranca(s: string): boolean {
+export function pareceDescricaoInfracaoCobranca(s: string | null | undefined): boolean {
   const t = String(s ?? "").trim();
   return (
     /^(atrasado\s+)?multa\b/i.test(t) ||

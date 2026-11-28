@@ -1287,7 +1287,6 @@ export async function atualizarPdfArquivoInfracaoAsync(
   autoInfracao: string,
   pdfArquivo: string,
 ): Promise<ClienteDespesaRegistro | null> {
-  await atualizarPdfArquivoInfracaoDbAsync(autoInfracao, pdfArquivo);
   const m = await findClienteDespesaByReferenciaAsync(autoInfracao);
   if (!m) return null;
   if (m.pdfArquivo === pdfArquivo) return m;
@@ -1676,6 +1675,7 @@ export type ClienteDespesaPatch = Partial<
     | "rastreameDataIso"
     | "rastreameTipo"
     | "veiculoId"
+    | "ativo"
   >
 >;
 
@@ -1929,6 +1929,7 @@ function applyClienteDespesaPatch(
   if (patch.veiculoId !== undefined) {
     m.veiculoId = resolveVeiculoIdFromDespesaPatch(patch.veiculoId, veiculos);
   }
+  if (patch.ativo !== undefined) m.ativo = patch.ativo;
 
   if (m.categoria === CategoriaDespesaCliente.LocacaoSemanal && isPagamentoSemanalDescricao(m.descricao)) {
     const normalized = normalizarBaixaSemanal({

@@ -27,7 +27,7 @@ async function testCaptchaFree(placa: string, renavam: string): Promise<void> {
   const p = compactPlaca(placa);
   const r = `${renavam}`.replace(/\D/g, "");
   const url = `${DETRAN_SC_API_BASE}/veiculo/requisitar-consulta?p=${encodeURIComponent(p)}&r=${encodeURIComponent(r)}&c=&v=`;
-  const resp = await fetch(url, { headers: detranScJsonHeaders() });
+  const resp = await fetch(url, { headers: detranScJsonHeadersSync() });
   const text = await resp.text();
   console.log(`[requisitar-consulta SEM captcha] ${placa} → HTTP ${resp.status}`);
   console.log("  corpo (300):", text.slice(0, 300));

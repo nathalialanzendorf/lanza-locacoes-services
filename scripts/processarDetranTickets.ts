@@ -105,7 +105,7 @@ async function processarDespesasSalvas(): Promise<void> {
       continue;
     }
     const payload = JSON.parse(fs.readFileSync(path.join(OUT_DIR, arq), "utf8"));
-    const r = processarDespesasDetranSc(placaFrota, payload, { dryRun });
+    const r = await processarDespesasDetranSc(placaFrota, payload, { dryRun });
     console.log(`✓ ${placaFrota} | IPVA/LIC novos:${r.novos} atu:${r.atualizados} semAlt:${r.semAlteracao} ign:${r.ignorados}`);
     for (const a of r.avisos) console.log(`    desp: ${a}`);
   }
@@ -138,7 +138,7 @@ async function processarDataFile(file: string): Promise<void> {
       prazoDias: 90,
       renavam: renavamDaPlaca(placaFrota),
     });
-    const desp = processarDespesasDetranSc(placaFrota, payload, { dryRun });
+    const desp = await processarDespesasDetranSc(placaFrota, payload, { dryRun });
     ok++;
     console.log(
       `✓ ${placaFrota} | INFRAÇÕES novos:${inf.novos} atu:${inf.atualizados} hist:${inf.historico}` +
@@ -197,7 +197,7 @@ async function main(): Promise<void> {
       renavam: renavamDaPlaca(placaFrota),
       ticket: t.ticket,
     });
-    const desp = processarDespesasDetranSc(placaFrota, payload, { dryRun });
+    const desp = await processarDespesasDetranSc(placaFrota, payload, { dryRun });
     okCount++;
     console.log(
       `✓ ${placaFrota} | INFRAÇÕES novos:${inf.novos} atu:${inf.atualizados} hist:${inf.historico}` +

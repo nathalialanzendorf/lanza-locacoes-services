@@ -14,6 +14,7 @@ export const MotivoEncerramento = {
 } as const;
 
 export type MotivoEncerramentoValor = (typeof MotivoEncerramento)[keyof typeof MotivoEncerramento];
+export type MotivoEncerramento = MotivoEncerramentoValor;
 
 export function parseStatusContrato(raw: string | null | undefined): StatusContratoValor {
   const v = String(raw ?? "").trim().toLowerCase();

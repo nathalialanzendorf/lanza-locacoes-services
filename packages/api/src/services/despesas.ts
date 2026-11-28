@@ -103,7 +103,7 @@ function competenciaDeDespesa(d: ClienteDespesaRegistro): string | null {
 }
 
 export type DespesaClienteListagem = ClienteDespesaRegistro & {
-  placa: string;
+  placa: string | null;
   veiculoLabel: string;
   /** Alias de condutorId para o frontend. */
   clienteId: string | null;

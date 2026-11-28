@@ -101,7 +101,7 @@ async function consultarUma(placa: string): Promise<PassagemPedagio[]> {
   const compact = compactPlaca(placa);
   if (compact.length < 7) throw new Error("Placa inválida.");
 
-  const { chromium } = (await import("playwright-core")) as {
+  const { chromium } = (await import("playwright-core")) as unknown as {
     chromium: {
       launchPersistentContext: (dir: string, opts: Record<string, unknown>) => Promise<AnyContext>;
     };

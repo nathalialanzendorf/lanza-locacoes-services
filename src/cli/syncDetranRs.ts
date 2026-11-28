@@ -54,7 +54,7 @@ TLS interceptado nesta rede: defina DETRAN_RS_TLS_INSECURE=1.
       process.exit(1);
     }
     const raw = JSON.parse(fs.readFileSync(path.resolve(jsonIn), "utf8"));
-    printResumo(processarRespostaDetranRs(placa, raw, { dryRun }));
+    printResumo(await processarRespostaDetranRs(placa, raw, { dryRun }));
     return;
   }
 

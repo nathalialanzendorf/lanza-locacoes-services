@@ -375,15 +375,17 @@ export async function importarClientesCnh(opts?: {
 
     if (opts?.comRastreame) await enrichFromRastreame(cliente);
 
+    const { acao, registro } = mergeCliente(db, cliente);
+
     if (opts?.dryRun) {
       console.log(
-        `[dry-run] ${cliente.nome} | CPF ${cliente.cpf} | CNH ${(cliente.cnh as Record<string, string> | undefined)?.numeroRegistro ?? "?"} | ${path.basename(item.cnhArquivo)}`,
+        `[dry-run ${acao}] ${cliente.nome} | CPF ${cliente.cpf} | CNH ${(cliente.cnh as Record<string, string> | undefined)?.numeroRegistro ?? "?"} | ${path.basename(item.cnhArquivo)}`,
       );
-      result.importados++;
+      if (acao === "novo") result.importados++;
+      else result.atualizados++;
       continue;
     }
 
-    const { acao, registro } = mergeCliente(db, cliente);
     await gravarClienteAsync(registro as ClienteImportado);
     if (acao === "novo") {
       result.importados++;
