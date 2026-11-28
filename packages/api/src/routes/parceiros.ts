@@ -73,9 +73,12 @@ export function registerParceirosRoutes(routes: RouteDef[]): void {
     pattern: list.regex,
     paramNames: list.paramNames,
     handler: routeAsync(async (ctx) => {
-      const body = await readJsonBody<{ nome?: string }>(ctx.req);
+      const body = await readJsonBody<{ nome?: string; nomeCompleto?: string | null }>(ctx.req);
       if (!body.nome?.trim()) return badRequest(ctx, 'Campo "nome" é obrigatório');
-      const data = await parceirosService.criarParceiroAsync(body.nome);
+      if (body.nomeCompleto != null && typeof body.nomeCompleto !== "string") {
+        return badRequest(ctx, 'Campo "nomeCompleto" deve ser texto');
+      }
+      const data = await parceirosService.criarParceiroAsync(body.nome, body.nomeCompleto);
       json(ctx.res, 201, { data });
     }),
   });
@@ -101,8 +104,11 @@ export function registerParceirosRoutes(routes: RouteDef[]): void {
       if (body.nome !== undefined && !body.nome.trim()) {
         return badRequest(ctx, 'Campo "nome" não pode ser vazio');
       }
-      if (body.nome === undefined && body.ativo === undefined) {
-        return badRequest(ctx, 'Informe "nome" e/ou "ativo"');
+      if (body.nomeCompleto != null && typeof body.nomeCompleto !== "string") {
+        return badRequest(ctx, 'Campo "nomeCompleto" deve ser texto');
+      }
+      if (body.nome === undefined && body.nomeCompleto === undefined && body.ativo === undefined) {
+        return badRequest(ctx, 'Informe "nome", "nomeCompleto" e/ou "ativo"');
       }
       const data = await parceirosService.atualizarParceiroAsync(ctx.params.id, body);
       json(ctx.res, 200, { data });

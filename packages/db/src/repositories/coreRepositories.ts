@@ -15,7 +15,14 @@ import {
 } from "../migration/documentFields.js";
 import { compactPlaca, formatPlacaHyphen, isUuid, normCpf } from "../migration/relationalUtils.js";
 
-export type ParceiroRow = { id: string; nome: string; ativo?: boolean };
+/** `nome` = nome curto (planilhas/mensagens); `nomeCompleto` = nome do cadastro. */
+export type ParceiroRow = { id: string; nome: string; nomeCompleto?: string | null; ativo?: boolean };
+
+type ParceiroSqlRow = { id: string; nome: string; nome_completo: string | null; ativo: boolean };
+
+function mapParceiroSqlRow(p: ParceiroSqlRow): ParceiroRow {
+  return { id: p.id, nome: p.nome, nomeCompleto: p.nome_completo, ativo: p.ativo };
+}
 export type VinculoRow = { id: string; veiculoId: string; parceiroId: string };
 
 export type ParceirosDbShape = {
@@ -34,13 +41,13 @@ const DEFAULT_PARCEIROS_DESC =
   "Proprietários dos veículos da frota. id = uuid. Chave de negócio: nome (único na prática).";
 
 export async function loadParceirosFromSql(): Promise<ParceirosDbShape> {
-  const r = await pgQuery<{ id: string; nome: string; ativo: boolean }>(
-    "SELECT id, nome, ativo FROM lanza.parceiros ORDER BY nome",
+  const r = await pgQuery<ParceiroSqlRow>(
+    "SELECT id, nome, nome_completo, ativo FROM lanza.parceiros ORDER BY nome",
   );
   return {
     descricao: DEFAULT_PARCEIROS_DESC,
     atualizadoEm: new Date().toISOString().slice(0, 10),
-    parceiros: r.rows.map((p) => ({ id: p.id, nome: p.nome, ativo: p.ativo })),
+    parceiros: r.rows.map(mapParceiroSqlRow),
   };
 }
 
@@ -81,14 +88,15 @@ export async function upsertParceiroRowToSql(p: ParceiroRow): Promise<ParceiroRo
   }
 
   const client = await pool.connect();
-  let row: { id: string; nome: string; ativo: boolean };
+  let row: ParceiroSqlRow;
   try {
     await client.query("BEGIN");
-    const inserted = await client.query<{ id: string; nome: string; ativo: boolean }>(
-      `INSERT INTO lanza.parceiros (id, nome, ativo, atualizado_em) VALUES ($1,$2,$3,now())
-       ON CONFLICT (id) DO UPDATE SET nome = EXCLUDED.nome, ativo = EXCLUDED.ativo, atualizado_em = now()
-       RETURNING id, nome, ativo`,
-      [p.id, p.nome, p.ativo !== false],
+    const inserted = await client.query<ParceiroSqlRow>(
+      `INSERT INTO lanza.parceiros (id, nome, nome_completo, ativo, atualizado_em) VALUES ($1,$2,$3,$4,now())
+       ON CONFLICT (id) DO UPDATE SET nome = EXCLUDED.nome, nome_completo = EXCLUDED.nome_completo,
+         ativo = EXCLUDED.ativo, atualizado_em = now()
+       RETURNING id, nome, nome_completo, ativo`,
+      [p.id, p.nome, p.nomeCompleto?.trim() || null, p.ativo !== false],
     );
     row = inserted.rows[0]!;
     if (!row) throw new Error("Falha ao gravar parceiro no PostgreSQL");
@@ -105,7 +113,7 @@ export async function upsertParceiroRowToSql(p: ParceiroRow): Promise<ParceiroRo
     throw new Error("Parceiro gravado mas não visível após COMMIT");
   }
 
-  return { id: row.id, nome: row.nome, ativo: row.ativo };
+  return mapParceiroSqlRow(row);
 }
 
 export async function deleteParceiroRowFromSql(id: string): Promise<boolean> {

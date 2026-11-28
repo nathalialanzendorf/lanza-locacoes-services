@@ -26,7 +26,18 @@ import { HttpError } from "../http.js";
 const DBP = path.join(REPO_ROOT, "database", "parceiros.json");
 const DBL = path.join(REPO_ROOT, "database", "parceiro-veiculo.json");
 
-export type Parceiro = { id: string; nome: string; ativo?: boolean };
+/** `nome` = nome curto (planilhas/mensagens); `nomeCompleto` = nome do cadastro. */
+export type Parceiro = { id: string; nome: string; nomeCompleto?: string | null; ativo?: boolean };
+
+function normNomeCompleto(v: string | null | undefined): string | null {
+  const t = v?.replace(/\s+/g, " ").trim();
+  return t ? t : null;
+}
+
+function mesmoNome(p: Parceiro, chave: string): boolean {
+  const k = chave.toLowerCase();
+  return p.nome.toLowerCase() === k || (p.nomeCompleto ?? "").toLowerCase() === k;
+}
 export type VinculoParceiro = { id: string; veiculoId: string; parceiroId: string };
 
 type ParceirosDb = {
@@ -64,7 +75,9 @@ function filtrarParceirosPorBusca(items: Parceiro[], opts: ListarParceirosOpts):
   if (byId) return [byId];
 
   const nk = query.toLowerCase().replace(/\s+/g, " ").trim();
-  return items.filter((p) => p.nome.toLowerCase().includes(nk));
+  return items.filter(
+    (p) => p.nome.toLowerCase().includes(nk) || (p.nomeCompleto ?? "").toLowerCase().includes(nk),
+  );
 }
 
 function filtrarParceiros(items: Parceiro[], opts: ListarParceirosOpts): Parceiro[] {
@@ -160,17 +173,23 @@ export async function obterParceiroAsync(idOuNome: string): Promise<Parceiro | n
   return (
     db.parceiros.find((p) => p.id === key) ??
     db.parceiros.find((p) => p.nome.toLowerCase() === key.toLowerCase()) ??
+    db.parceiros.find((p) => mesmoNome(p, key)) ??
     null
   );
 }
 
-export async function criarParceiroAsync(nome: string): Promise<Parceiro> {
+export async function criarParceiroAsync(nome: string, nomeCompleto?: string | null): Promise<Parceiro> {
   const n = nome.trim();
   if (!n) throw new HttpError(400, 'Campo "nome" é obrigatório');
   const existente = await obterParceiroAsync(n);
   if (existente) return existente;
 
-  const parceiro: Parceiro = { id: crypto.randomUUID(), nome: n, ativo: true };
+  const parceiro: Parceiro = {
+    id: crypto.randomUUID(),
+    nome: n,
+    nomeCompleto: normNomeCompleto(nomeCompleto),
+    ativo: true,
+  };
   if (usePostgresStore()) {
     const saved = await upsertParceiroRowToSql(parceiro);
     const check = await loadParceirosFromSql();
@@ -200,6 +219,7 @@ export function criarParceiro(nome: string): Parceiro {
 
 export type AtualizarParceiroPatch = {
   nome?: string;
+  nomeCompleto?: string | null;
   ativo?: boolean;
 };
 
@@ -215,6 +235,7 @@ export async function atualizarParceiroAsync(id: string, patch: AtualizarParceir
   const atualizado: Parceiro = {
     ...atual,
     nome,
+    ...(patch.nomeCompleto !== undefined ? { nomeCompleto: normNomeCompleto(patch.nomeCompleto) } : {}),
     ...(patch.ativo !== undefined ? { ativo: patch.ativo } : {}),
   };
 
@@ -239,6 +260,7 @@ export function atualizarParceiro(id: string, patch: AtualizarParceiroPatch): Pa
   db.parceiros[idx] = {
     ...atual,
     nome,
+    ...(patch.nomeCompleto !== undefined ? { nomeCompleto: normNomeCompleto(patch.nomeCompleto) } : {}),
     ...(patch.ativo !== undefined ? { ativo: patch.ativo } : {}),
   };
   saveParceirosDb(db);
