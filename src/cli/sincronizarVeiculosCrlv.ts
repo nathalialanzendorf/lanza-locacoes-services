@@ -1,5 +1,5 @@
 /**
- * Sincroniza campos do CRLV (PDF) em database/veiculos.json — port de sincronizar_veiculos_crlv.mjs.
+ * Sincroniza campos do CRLV (PDF) no cadastro de veículos — port de sincronizar_veiculos_crlv.mjs.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -7,8 +7,8 @@ import pdfParse from "pdf-parse";
 import { REPO_ROOT } from "../lib/repoRoot.js";
 import { readLanzaPaths } from "../lib/lanzaPaths.js";
 import { parseCrlvText } from "../lib/documentosParse.js";
+import { editarVeiculoAsync, loadVeiculosDbAsync, type VeiculoPatch } from "../lib/veiculosDb.js";
 
-const DBV = path.join(REPO_ROOT, "database", "veiculos.json");
 const VEIC_DIR = path.join(REPO_ROOT, "veiculos");
 
 function compactPlaca(p: string): string {
@@ -155,15 +155,9 @@ export async function sincronizarVeiculosCrlv(
   const dryRun = opts.dryRun ?? false;
   const filtro = opts.placa ? compactPlaca(opts.placa) : null;
 
-  if (!fs.existsSync(DBV)) {
-    throw new Error(`Não encontrado: ${DBV}`);
-  }
-
-  const data = JSON.parse(fs.readFileSync(DBV, "utf8")) as {
-    veiculos: Record<string, unknown>[];
-    atualizadoEm?: string;
-  };
-  const veiculos = data.veiculos || [];
+  const db = await loadVeiculosDbAsync(opts.placa ? { placa: opts.placa } : undefined);
+  const veiculos = (db.veiculos || []) as Record<string, unknown>[];
+  const patches = new Map<string, VeiculoPatch>();
 
   const roots: string[] = [];
   const dr = loadDocumentosRaiz();
@@ -217,6 +211,12 @@ export async function sincronizarVeiculosCrlv(
     const ch = mergeIntoVeiculo(v, parsed);
     if (Object.keys(ch).length) {
       totalChanges++;
+      const patch = Object.fromEntries(
+        Object.entries(ch)
+          .filter(([k]) => k !== "_placa_doc_diff")
+          .map(([k, [, novo]]) => [k, novo]),
+      ) as VeiculoPatch;
+      if (Object.keys(patch).length) patches.set(String(v.id), patch);
     }
   }
 
@@ -225,9 +225,10 @@ export async function sincronizarVeiculosCrlv(
   }
 
   let gravado = false;
-  if (!dryRun && totalChanges) {
-    data.atualizadoEm = new Date().toISOString().slice(0, 10);
-    fs.writeFileSync(DBV, JSON.stringify(data, null, 2) + "\n", "utf8");
+  if (!dryRun && patches.size) {
+    for (const [id, patch] of patches) {
+      await editarVeiculoAsync(id, patch);
+    }
     gravado = true;
   }
 
@@ -254,7 +255,7 @@ export async function main(argv: string[]): Promise<void> {
     return;
   }
   if (r.gravado) {
-    console.log(`\nGravado: ${DBV} (${r.alterados} veículo(s) alterados)`);
+    console.log(`\nGravado no banco (${r.alterados} veículo(s) alterados)`);
   } else {
     console.log("Nenhuma alteração aplicada.");
   }

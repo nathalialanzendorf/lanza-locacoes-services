@@ -18,7 +18,7 @@ import {
   pushIgnorado,
   type SyncAlteracaoLinha,
 } from "../sync/syncAlteracoes.js";
-import { REPO_ROOT } from "../repoRoot.js";
+import { loadVeiculosDb } from "../veiculosDb.js";
 import { loadPlacasParaSync, loadPlacasParaSyncAsync, loadAliasesPlacaAsync } from "../pedagioDigital/syncPedagios.js";
 import { SigapayAuthError } from "./client.js";
 import {
@@ -167,13 +167,10 @@ function hamming(a: string, b: string): number {
 function loadAliasesPlaca(): Map<string, string> {
   const m = new Map<string, string>();
   try {
-    const p = path.join(REPO_ROOT, "database", "veiculos.json");
-    const j = JSON.parse(fs.readFileSync(p, "utf8")) as {
-      veiculos?: { placa?: string; placaAntiga?: string; ativo?: boolean }[];
-    };
-    for (const v of j.veiculos ?? []) {
-      if (v.ativo === false || !v.placa || !v.placaAntiga) continue;
-      m.set(compactPlaca(v.placaAntiga), compactPlaca(v.placa));
+    for (const v of loadVeiculosDb().veiculos) {
+      const antiga = (v as { placaAntiga?: string }).placaAntiga;
+      if (v.ativo === false || !v.placa || !antiga) continue;
+      m.set(compactPlaca(antiga), compactPlaca(v.placa));
     }
   } catch {
     // sem aliases

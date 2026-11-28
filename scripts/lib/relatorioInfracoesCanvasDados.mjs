@@ -1,31 +1,7 @@
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-
-const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const VEICULOS_PATH = path.join(REPO_ROOT, "database", "veiculos.json");
-
-function veiculoPorPlaca() {
-  try {
-    const db = JSON.parse(fs.readFileSync(VEICULOS_PATH, "utf8"));
-    const map = new Map();
-    for (const v of db.veiculos ?? []) {
-      const key = String(v.placa ?? "")
-        .toUpperCase()
-        .replace(/[^A-Z0-9]/g, "");
-      if (key) map.set(key, v);
-    }
-    return map;
-  } catch {
-    return new Map();
-  }
-}
+import { compactPlaca, mapaVeiculosPorPlaca } from "./veiculosApi.mjs";
 
 function infoVeiculo(map, placa) {
-  const key = String(placa ?? "")
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, "");
-  const v = map.get(key);
+  const v = map.get(compactPlaca(placa));
   return {
     modelo: v?.marcaModelo ?? v?.modelo ?? "",
     ano: v?.anoModelo ?? (v?.ano != null ? String(v.ano) : ""),
@@ -68,9 +44,9 @@ function mapBlocos(j, veiculos) {
   }));
 }
 
-/** Layout completo: blocos por tipo (infracoes.json). */
-export function relatorioInfracoesCanvasDados(j) {
-  const veiculos = veiculoPorPlaca();
+/** Layout completo: blocos por tipo. Marca e modelo vêm da API Lanza. */
+export async function relatorioInfracoesCanvasDados(j) {
+  const veiculos = await mapaVeiculosPorPlaca();
   return {
     titulo: j.titulo ?? "Relatório de infrações",
     geradoEmBr: j.geradoEmBr ?? "",

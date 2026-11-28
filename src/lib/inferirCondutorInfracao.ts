@@ -3,9 +3,9 @@ import path from "node:path";
 
 import { docxPlainText } from "./docxPlain.js";
 import { defaultContratosDir } from "./lanzaPaths.js";
+import { loadClientesDb } from "./clientesDb.js";
 import { findManutencaoNaData, findReservaSubstitutaNaData } from "./locacoesDb.js";
 import { compactPlaca, formatPlacaHyphen } from "./placa.js";
-import { REPO_ROOT } from "./repoRoot.js";
 
 const EXCL_PATH =
   /Modelo v3|compra e venda|contrato-compra|Orçamentos|Modelo antigo|\\Copy\\/i;
@@ -128,10 +128,8 @@ function parseRetornoPasta(nomePasta: string, inicio: Date): Date | null {
 }
 
 function loadClientes(): Cliente[] {
-  const p = path.join(REPO_ROOT, "database", "clientes.json");
   try {
-    const j = JSON.parse(fs.readFileSync(p, "utf8")) as { clientes?: Cliente[] };
-    return j.clientes ?? [];
+    return loadClientesDb().clientes;
   } catch {
     return [];
   }

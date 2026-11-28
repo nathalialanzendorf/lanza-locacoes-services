@@ -1,82 +1,61 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { REPO_ROOT } from "../lib/repoRoot.js";
+
+import {
+  assertRelationalStore,
+  deleteVinculosByVeiculoFromSql,
+  loadParceirosFromSql,
+  upsertParceiroRowToSql,
+  upsertVeiculoToSql,
+  upsertVinculoToSql,
+} from "@lanza/db";
+import { placasIguais } from "../lib/placa.js";
+import { loadVeiculosDbAsync } from "../lib/veiculosDb.js";
 import { syncFipeNovoVeiculo } from "./atualizarFipeVeiculos.js";
 
-const DBV = path.join(REPO_ROOT, "database", "veiculos.json");
-const DBP = path.join(REPO_ROOT, "database", "parceiros.json");
-const DBL = path.join(REPO_ROOT, "database", "parceiro-veiculo.json");
-
 type Veiculo = Record<string, unknown> & { id?: string; placa?: string };
-type Parceiro = { id: string; nome: string };
-type Vinculo = { id: string; veiculoId: string; parceiroId: string };
 
+/** Cadastra ou atualiza o veículo e o vínculo com o proprietário no banco. */
 export async function main(argv: string[]): Promise<void> {
   const novoPath = path.resolve(argv[0]!);
   const dono = argv[1]!.trim();
   const novo = JSON.parse(fs.readFileSync(novoPath, "utf8")) as Veiculo;
 
-  const veic = JSON.parse(fs.readFileSync(DBV, "utf8")) as {
-    veiculos: Veiculo[];
-    atualizadoEm?: string;
-  };
-  const parc = JSON.parse(fs.readFileSync(DBP, "utf8")) as {
-    parceiros: Parceiro[];
-    atualizadoEm?: string;
-  };
-  const link = JSON.parse(fs.readFileSync(DBL, "utf8")) as {
-    vinculos: Vinculo[];
-    atualizadoEm?: string;
-  };
+  await assertRelationalStore();
 
-  const placaN = String(novo.placa || "").toUpperCase();
-  const ex = veic.veiculos.find(
-    (v) => String(v.placa || "").toUpperCase() === placaN,
+  const placa = String(novo.placa || "");
+  const db = await loadVeiculosDbAsync({ placa });
+  const ex = db.veiculos.find((v) => placasIguais(String(v.placa || ""), placa));
+
+  const acao: "atualizado" | "cadastrado" = ex ? "atualizado" : "cadastrado";
+  const registro: Veiculo = {
+    ...(ex ?? {}),
+    ...novo,
+    id: ex?.id ?? crypto.randomUUID(),
+    atualizadoEm: new Date().toISOString(),
+  };
+  await upsertVeiculoToSql(registro);
+
+  const chave = dono.toLowerCase();
+  const { parceiros } = await loadParceirosFromSql();
+  let p = parceiros.find(
+    (x) => x.nome.toLowerCase() === chave || (x.nomeCompleto ?? "").toLowerCase() === chave,
   );
-  let acao: "atualizado" | "cadastrado";
-  if (ex) {
-    novo.id = ex.id;
-    veic.veiculos = veic.veiculos.map((v) => (v === ex ? novo : v));
-    acao = "atualizado";
-  } else {
-    novo.id = crypto.randomUUID();
-    veic.veiculos.push(novo);
-    acao = "cadastrado";
-  }
-
-  let p = parc.parceiros.find((x) => x.nome.toLowerCase() === dono.toLowerCase());
   if (!p) {
-    p = { id: crypto.randomUUID(), nome: dono };
-    parc.parceiros.push(p);
+    p = await upsertParceiroRowToSql({ id: crypto.randomUUID(), nome: dono, ativo: true });
   }
 
-  const vid = String(novo.id);
-  const pid = p.id;
-  link.vinculos = link.vinculos.filter((l) => l.veiculoId !== vid);
-  link.vinculos.push({
-    id: crypto.randomUUID(),
-    veiculoId: vid,
-    parceiroId: pid,
-  });
+  const vid = String(registro.id);
+  await deleteVinculosByVeiculoFromSql(vid);
+  await upsertVinculoToSql({ id: crypto.randomUUID(), veiculoId: vid, parceiroId: p.id });
 
-  const today = new Date().toISOString().slice(0, 10);
-  novo.atualizadoEm = new Date().toISOString();
-  veic.atualizadoEm = today;
-  parc.atualizadoEm = today;
-  link.atualizadoEm = today;
-  fs.writeFileSync(DBV, JSON.stringify(veic, null, 2), "utf8");
-  fs.writeFileSync(DBP, JSON.stringify(parc, null, 2), "utf8");
-  fs.writeFileSync(DBL, JSON.stringify(link, null, 2), "utf8");
-  console.log(
-    `Veiculo ${acao}: ${novo.placa} (id ${novo.id}) -> proprietario ${p.nome}`,
-  );
+  console.log(`Veiculo ${acao}: ${registro.placa} (id ${vid}) -> proprietario ${p.nome}`);
 
   if (!process.argv.includes("--no-sync-rastreame")) {
     try {
-      const { findVeiculoById } = await import("../lib/veiculosDb.js");
       const { replicarVeiculoNoRastreame } = await import("../lib/rastreame/rastreaveisSync.js");
-      const reg = findVeiculoById(String(novo.id));
+      const reg = (await loadVeiculosDbAsync({ veiculoId: vid })).veiculos.find((v) => v.id === vid);
       if (reg) {
         await replicarVeiculoNoRastreame(reg);
         console.log(`     → replicado no Rastreame (key=${reg.rastreameRastreavelKey ?? "novo"})`);
@@ -89,6 +68,6 @@ export async function main(argv: string[]): Promise<void> {
   }
 
   if (acao === "cadastrado") {
-    await syncFipeNovoVeiculo(String(novo.placa || ""));
+    await syncFipeNovoVeiculo(String(registro.placa || ""));
   }
 }

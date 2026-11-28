@@ -2,13 +2,12 @@
  * Sincronização bidirecional: rastreáveis (Rastreame) ↔ database/veiculos.json.
  * A base local é fonte da verdade; alterações locais replicam no Rastreame.
  */
-import fs from "node:fs";
-import path from "node:path";
-
-import { loadJsonDocument } from "@lanza/db";
 import { sincronizarFipeVeiculos } from "../fipe/index.js";
+import {
+  loadParceirosEVinculosAsync,
+  mapaParceiroPorVeiculo,
+} from "../parceirosVinculosDb.js";
 import { compactPlaca, formatPlacaHyphen, placasIguais } from "../placa.js";
-import { REPO_ROOT } from "../repoRoot.js";
 import { rastreameEspelhoGlobal } from "../rastreameEspelhoConfig.js";
 import {
   editarVeiculo,
@@ -43,9 +42,6 @@ export type SyncRastreaveisResult = {
   fipe: { atualizados: number; ignorados: number; erros: string[] };
 };
 
-type Parceiro = { id: string; nome: string };
-type Vinculo = { veiculoId: string; parceiroId: string };
-
 export function parseRastreavelValue(value: string): {
   placa: string;
   marcaModelo?: string;
@@ -72,24 +68,8 @@ export function parseRastreavelValue(value: string): {
   };
 }
 
-function loadParceiroPorVeiculo(): Map<string, string> {
-  const map = new Map<string, string>();
-  try {
-    const parc = loadJsonDocument<{ parceiros?: Parceiro[] }>(
-      path.join(REPO_ROOT, "database", "parceiros.json"),
-    );
-    const link = loadJsonDocument<{ vinculos?: Vinculo[] }>(
-      path.join(REPO_ROOT, "database", "parceiro-veiculo.json"),
-    );
-    const parceiros = new Map((parc.parceiros ?? []).map((p) => [p.id, p.nome]));
-    for (const v of link.vinculos ?? []) {
-      const nome = parceiros.get(v.parceiroId);
-      if (nome) map.set(v.veiculoId, nome);
-    }
-  } catch {
-    /* ignore */
-  }
-  return map;
+async function loadParceiroPorVeiculo(): Promise<Map<string, string>> {
+  return mapaParceiroPorVeiculo(await loadParceirosEVinculosAsync());
 }
 
 export function buildRastreavelLabel(
@@ -346,7 +326,7 @@ export async function pushRastreaveisToRastreame(
   }
 
   const db = loadVeiculosDb();
-  const parceiros = loadParceiroPorVeiculo();
+  const parceiros = await loadParceiroPorVeiculo();
   const rastreaveis = await fetchAllRastreaveis();
   // Só veículos ativos entram no push; inativos nunca são enviados ao Rastreame.
   const candidatos = db.veiculos.filter((v) => v.ativo !== false && isSyncRastreameEligible(v));
@@ -426,7 +406,7 @@ export async function replicarVeiculoNoRastreame(
 ): Promise<void> {
   if (!rastreameEspelhoGlobal()) return;
   if (!isSyncRastreameEligible(v) && v.ativo !== false) return;
-  const parceiros = loadParceiroPorVeiculo();
+  const parceiros = await loadParceiroPorVeiculo();
   const rastreaveis = await fetchAllRastreaveis();
   const acao = await pushOneVeiculo(v, { parceiros, rastreaveis, dryRun: opts?.dryRun ?? false });
   if (acao === "erro") {

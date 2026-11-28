@@ -1,8 +1,4 @@
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-
-const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+import { compactPlaca, mapaVeiculosPorPlaca } from "./veiculosApi.mjs";
 
 function brl(n) {
   return Number(n).toLocaleString("pt-BR", {
@@ -70,24 +66,19 @@ function linhaQuebraContrato(j) {
   );
 }
 
-function veiculoMeta(placa) {
-  try {
-    const raw = fs.readFileSync(path.join(REPO_ROOT, "database", "veiculos.json"), "utf8");
-    const veiculos = JSON.parse(raw);
-    const v = veiculos.find((x) => String(x.placa ?? "").toUpperCase() === String(placa ?? "").toUpperCase());
-    if (!v) return { modeloVeiculo: "—", anoModelo: "—" };
-    const modelo = [v.marca, v.modelo].filter(Boolean).join("/") || v.descricao || "—";
-    const ano = v.anoModelo ?? v.ano ?? "—";
-    return { modeloVeiculo: modelo, anoModelo: String(ano) };
-  } catch {
-    return { modeloVeiculo: "—", anoModelo: "—" };
-  }
+function veiculoMeta(map, placa) {
+  const v = map.get(compactPlaca(placa));
+  if (!v) return { modeloVeiculo: "—", anoModelo: "—" };
+  const modelo =
+    v.marcaModelo || [v.marca, v.modelo].filter(Boolean).join("/") || v.descricao || "—";
+  const ano = v.anoModelo ?? v.ano ?? "—";
+  return { modeloVeiculo: modelo, anoModelo: String(ano) };
 }
 
-export function encerramentoCanvasDados(j) {
+export async function encerramentoCanvasDados(j) {
   const c = j.contrato ?? {};
   const placa = c.placa ?? "—";
-  const { modeloVeiculo, anoModelo } = veiculoMeta(placa);
+  const { modeloVeiculo, anoModelo } = veiculoMeta(await mapaVeiculosPorPlaca(), placa);
   const cliente = String(c.clienteNome ?? j.cliente ?? "—").replace(/\s*\(devolvido.*\)$/i, "").trim();
 
   return {

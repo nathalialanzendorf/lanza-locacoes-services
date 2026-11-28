@@ -25,12 +25,12 @@ if (!jsonPath || !outPath) {
 
 const j = JSON.parse(fs.readFileSync(jsonPath, "utf8"));
 
-function resolveCanvas(j, outPath) {
+async function resolveCanvas(j, outPath) {
   if (j.tipo === "relatorio-infracoes") {
     return {
       layout: "relatorio-infracoes",
       componentName: "RelatorioInfracoes",
-      dados: relatorioInfracoesCanvasDados(j),
+      dados: await relatorioInfracoesCanvasDados(j),
     };
   }
   if (j.tipo === "relatorio-infracoes-resumido") {
@@ -49,7 +49,7 @@ function resolveCanvas(j, outPath) {
   };
 }
 
-const { layout, componentName, dados } = resolveCanvas(j, outPath);
+const { layout, componentName, dados } = await resolveCanvas(j, outPath);
 const out = renderCanvasLayout(layout, {
   dados,
   componentName,

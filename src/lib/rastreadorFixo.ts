@@ -3,7 +3,6 @@
  * R$ 50,00 — dia 10 da competência. Lançamento em lote idempotente (placa + competência).
  * Faz parte da skill cadastro-despesa (não é um sync — só grava localmente).
  */
-import fs from "node:fs";
 import crypto from "node:crypto";
 
 import {
@@ -13,10 +12,10 @@ import {
   saveParceiroDespesasDbAsync,
   type ParceiroDespesaRegistro,
 } from "./parceiroDespesasDb.js";
-import { loadVeiculosDbAsync } from "./veiculosDb.js";
+import { isVeiculoFrotaLocacao } from "./domain/tipoVeiculoFrota.js";
+import { loadVeiculosDb, loadVeiculosDbAsync } from "./veiculosDb.js";
 import { compactPlaca, formatPlacaHyphen } from "./placa.js";
 import { deleteParceiroDespesaFromSql, upsertParceiroDespesaToSql, useRelationalStore } from "@lanza/db";
-import { DB_VEICULOS } from "./parceiroDespesasDb.js";
 
 export const RASTREADOR_DIA_PADRAO = 10;
 export const RASTREADOR_VALOR_PADRAO = 50;
@@ -77,11 +76,10 @@ export type LancarRastreadorResult = {
 };
 
 function loadVeiculos(): { id: string; placa: string }[] {
-  const raw = JSON.parse(fs.readFileSync(DB_VEICULOS, "utf8")) as {
-    veiculos: { id: string; placa: string; ativo?: boolean; particular?: boolean; tipoFrota?: string }[];
-  };
   // Taxa só para veículos ATIVOS da frota de LOCAÇÃO.
-  return raw.veiculos.filter((v) => v.ativo !== false && (v.tipoFrota === "locacao" || (v.tipoFrota == null && v.particular !== true)));
+  return loadVeiculosDb().veiculos
+    .filter((v) => v.ativo !== false && isVeiculoFrotaLocacao(v))
+    .map((v) => ({ id: v.id, placa: v.placa }));
 }
 
 function findRastreadoresMes(

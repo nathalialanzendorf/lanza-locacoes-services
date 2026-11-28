@@ -1,11 +1,11 @@
-import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 
 import { jsonDocumentExists, loadJsonDocument, loadJsonDocumentForApi, saveJsonDocument, saveJsonDocumentAsync, useRelationalStore, assertRelationalStore, loadLocacoesFromSql, saveLocacoesToSql, upsertLocacaoToSql, deleteLocacaoFromSql, queryLocacoesFromSql, resolveVeiculoIdFromSql } from "@lanza/db";
 import { resolveVeiculoIdListagem } from "./filtroListagem.js";
 import { compactPlaca, formatPlacaHyphen, placasIguais } from "./placa.js";
-import { findVeiculoById, loadVeiculosDbAsync } from "./veiculosDb.js";
+import { loadClientesDb } from "./clientesDb.js";
+import { findVeiculoById, loadVeiculosDb, loadVeiculosDbAsync } from "./veiculosDb.js";
 import { REPO_ROOT } from "./repoRoot.js";
 import {
   CategoriaMovimentacao,
@@ -25,8 +25,6 @@ export type { TipoLocacaoValor as TipoLocacao };
 export { CategoriaMovimentacao, SituacaoLocacao, TipoLocacao };
 
 export const DB_LOCACOES = path.join(REPO_ROOT, "database", "locacoes.json");
-const DB_VEICULOS = path.join(REPO_ROOT, "database", "veiculos.json");
-const DB_CLIENTES = path.join(REPO_ROOT, "database", "clientes.json");
 
 export type LocacaoRegistro = {
   id: string;
@@ -104,15 +102,11 @@ type VeiculoJson = { id?: string; placa: string };
 type ClienteJson = { id?: string; nome?: string; cpf?: string };
 
 function loadVeiculos(): VeiculoJson[] {
-  if (!fs.existsSync(DB_VEICULOS)) return [];
-  return (JSON.parse(fs.readFileSync(DB_VEICULOS, "utf8")) as { veiculos?: VeiculoJson[] })
-    .veiculos ?? [];
+  return loadVeiculosDb().veiculos;
 }
 
 function loadClientes(): ClienteJson[] {
-  if (!fs.existsSync(DB_CLIENTES)) return [];
-  return (JSON.parse(fs.readFileSync(DB_CLIENTES, "utf8")) as { clientes?: ClienteJson[] })
-    .clientes ?? [];
+  return loadClientesDb().clientes;
 }
 
 /** Resolve placa -> { veiculoId, placa formatada }. */

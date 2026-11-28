@@ -2,9 +2,7 @@
  * Sincronização bidirecional: Gastos Gerais (Rastreame, todos os tipos) ↔ cliente-despesas.json.
  * A base local é fonte da verdade; alterações locais replicam no Rastreame.
  */
-import fs from "node:fs";
-import path from "node:path";
-
+import { loadClientesDb } from "../clientesDb.js";
 import {
   comprovanteDetranParaPush,
   excluirClienteDespesa,
@@ -16,7 +14,6 @@ import {
   upsertRecebimentoFromRastreame,
 } from "../clienteDespesasDb.js";
 import { placasIguais } from "../placa.js";
-import { REPO_ROOT } from "../repoRoot.js";
 import { rastreameEspelhoGlobal } from "../rastreameEspelhoConfig.js";
 import {
   fetchAllGastos,
@@ -94,10 +91,13 @@ function normNome(s: string): string {
 }
 
 function loadClientes(): ClienteDb[] {
-  const p = path.join(REPO_ROOT, "database", "clientes.json");
   try {
-    const j = JSON.parse(fs.readFileSync(p, "utf8")) as { clientes?: ClienteDb[] };
-    return j.clientes ?? [];
+    return loadClientesDb().clientes.map((c) => ({
+      id: c.id,
+      nome: c.nome,
+      rastreameMotoristaKey:
+        c.rastreameMotoristaKey != null ? String(c.rastreameMotoristaKey) : undefined,
+    }));
   } catch {
     return [];
   }

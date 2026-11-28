@@ -5,7 +5,7 @@ import crypto from "node:crypto";
 import { jsonDocumentExists, loadJsonDocument, loadJsonDocumentForApi, saveJsonDocument, saveJsonDocumentAsync, useRelationalStore, assertRelationalStore, loadParceiroDespesasFromSql, saveParceiroDespesasToSql, upsertParceiroDespesaToSql, deleteParceiroDespesaFromSql, deleteParceiroDespesaByOrigemFromSql } from "@lanza/db";
 import { compactPlaca, formatPlacaHyphen } from "./placa.js";
 import { REPO_ROOT } from "./repoRoot.js";
-import { findVeiculoById } from "./veiculosDb.js";
+import { findVeiculoById, loadVeiculosDb } from "./veiculosDb.js";
 
 export const DB_PARCEIRO_DESPESAS = path.join(
   REPO_ROOT,
@@ -13,7 +13,6 @@ export const DB_PARCEIRO_DESPESAS = path.join(
   "parceiro-despesas.json",
 );
 const DB_DESPESAS_LEGACY = path.join(REPO_ROOT, "database", "despesas.json");
-export const DB_VEICULOS = path.join(REPO_ROOT, "database", "veiculos.json");
 
 export type ParceiroDespesaRegistro = {
   id: string;
@@ -118,11 +117,8 @@ export function chaveNegocioParceiroDespesa(
 }
 
 function resolveVeiculo(placa: string): { id: string | null; placa: string } {
-  const veic = JSON.parse(fs.readFileSync(DB_VEICULOS, "utf8")) as {
-    veiculos: { id: string; placa: string }[];
-  };
   const key = compactPlaca(placa);
-  const v = veic.veiculos.find((x) => compactPlaca(x.placa) === key);
+  const v = loadVeiculosDb().veiculos.find((x) => compactPlaca(x.placa) === key);
   return { id: v?.id ?? null, placa: v?.placa ?? formatPlacaHyphen(placa) };
 }
 

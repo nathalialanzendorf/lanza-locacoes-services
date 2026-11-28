@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { compactPlaca, formatPlacaHyphen, placasIguais } from "../lib/placa.js";
-import { REPO_ROOT } from "../lib/repoRoot.js";
+import { loadVeiculosDb } from "../lib/veiculosDb.js";
 import { interactiveBrowserLogin } from "../lib/pedagioDigital/browserLogin.js";
 import {
   extrairPassagens,
@@ -56,9 +56,9 @@ function modeloComposto(d: DadosPlaca): string {
 /** Dados do veículo (modelo, marca, ano, cor) de veiculos.json para o cadastro no portal. */
 function dadosPlaca(placa: string): DadosPlaca | null {
   try {
-    const p = path.join(REPO_ROOT, "database", "veiculos.json");
-    const j = JSON.parse(fs.readFileSync(p, "utf8")) as { veiculos?: VeiculoLocal[] };
-    const v = (j.veiculos ?? []).find((x) => x.placa && placasIguais(x.placa, placa));
+    const v = loadVeiculosDb().veiculos.find((x) => x.placa && placasIguais(x.placa, placa)) as
+      | VeiculoLocal
+      | undefined;
     if (!v) return null;
     const modelo = modeloDeVeiculo(v);
     if (!modelo) return null;

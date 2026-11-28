@@ -2,10 +2,6 @@
  * Monta o relatório global de infrações agrupado por tipo (blocos/subgrupos)
  * a partir de database/infracoes.json — mesmo shape de _infracoes_canvas_data.json.
  */
-import fs from "node:fs";
-import path from "node:path";
-
-import { loadJsonDocument, loadJsonDocumentForApi } from "@lanza/db";
 import { loadClientesDb } from "./clientesDb.js";
 import { loadClienteDespesasDb, type ClienteDespesaRegistro } from "./clienteDespesasDb.js";
 import { loadCobrancasDbContextAsync } from "./cobrancasDbContext.js";
@@ -20,8 +16,8 @@ import {
   loadInfracoesDbAsync,
   type InfracaoRegistro,
 } from "./infracoesDb.js";
+import { loadParceirosEVinculos, loadParceirosEVinculosAsync } from "./parceirosVinculosDb.js";
 import { compactPlaca, formatPlacaHyphen } from "./placa.js";
-import { REPO_ROOT } from "./repoRoot.js";
 import { loadVeiculosDb, type VeiculoRegistro } from "./veiculosDb.js";
 import { isVeiculoFrotaLocacao } from "./domain/tipoVeiculoFrota.js";
 
@@ -168,32 +164,8 @@ function loadParceirosNomes(): {
   porPlaca: Map<string, string>;
   porId: Map<string, string>;
 } {
-  const porPlaca = new Map<string, string>();
-  const porId = new Map<string, string>();
-  try {
-    const parceirosRaw = loadJsonDocument<{ parceiros?: Array<{ id: string; nome: string }> }>(
-      path.join(REPO_ROOT, "database", "parceiros.json"),
-    );
-    const vinculosRaw = loadJsonDocument<{ vinculos?: Array<{ veiculoId: string; parceiroId: string }> }>(
-      path.join(REPO_ROOT, "database", "parceiro-veiculo.json"),
-    );
-    const nomePorId = new Map(
-      (parceirosRaw.parceiros ?? []).map((p) => [p.id, p.nome] as const),
-    );
-    for (const [id, nome] of nomePorId) porId.set(id, nome);
-    const parceiroPorVeiculo = new Map(
-      (vinculosRaw.vinculos ?? []).map(
-        (v) => [v.veiculoId, nomePorId.get(v.parceiroId) ?? ""] as const,
-      ),
-    );
-    for (const v of loadVeiculosDb().veiculos ?? []) {
-      const nome = parceiroPorVeiculo.get(v.id);
-      if (nome) porPlaca.set(compactPlaca(v.placa), nome);
-    }
-  } catch {
-    /* parceiro opcional no relatório */
-  }
-  return { porPlaca, porId };
+  const { parceiros, vinculos } = loadParceirosEVinculos();
+  return loadParceirosNomesFromData(parceiros, vinculos, loadVeiculosDb().veiculos ?? []);
 }
 
 function nomeParceiroDebito(
@@ -373,18 +345,10 @@ export function montarRelatorioInfracoesBlocos(): RelatorioInfracoesBlocosDados 
 }
 
 export async function montarRelatorioInfracoesBlocosAsync(): Promise<RelatorioInfracoesBlocosDados> {
-  const dbParceiros = path.join(REPO_ROOT, "database", "parceiros.json");
-  const dbVinculos = path.join(REPO_ROOT, "database", "parceiro-veiculo.json");
-  const [infracoesDb, ctx, parceirosDb, vinculosDb] = await Promise.all([
+  const [infracoesDb, ctx, catalogo] = await Promise.all([
     loadInfracoesDbAsync(),
     loadCobrancasDbContextAsync(),
-    loadJsonDocumentForApi<{ parceiros?: Array<{ id: string; nome: string }> }>(dbParceiros, {
-      parceiros: [],
-    }),
-    loadJsonDocumentForApi<{ vinculos?: Array<{ veiculoId: string; parceiroId: string }> }>(
-      dbVinculos,
-      { vinculos: [] },
-    ),
+    loadParceirosEVinculosAsync(),
   ]);
   return montarRelatorioInfracoesBlocosComDados({
     infracoes: infracoesDb.infracoes,
@@ -392,8 +356,8 @@ export async function montarRelatorioInfracoesBlocosAsync(): Promise<RelatorioIn
     pagasLanza: mapaPagasLanzaFromDespesas(ctx.clienteDespesas),
     clientes: new Map(ctx.clientes.map((c) => [c.id, c.nome] as const)),
     parceiros: loadParceirosNomesFromData(
-      parceirosDb.parceiros ?? [],
-      vinculosDb.vinculos ?? [],
+      catalogo.parceiros,
+      catalogo.vinculos,
       ctx.veiculos,
     ),
     particulares: loadVeiculoParticularPorPlacaFrom(ctx.veiculos),

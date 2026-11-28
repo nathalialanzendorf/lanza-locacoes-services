@@ -1,10 +1,12 @@
-import crypto from "node:crypto";
-import fs from "node:fs";
-import path from "node:path";
-
-import { compactPlaca, formatPlacaHyphen, placasIguais } from "../src/lib/placa.js";
-
-const DB_PATH = path.join(process.cwd(), "database", "veiculos.json");
+/**
+ * Cadastra ou atualiza veículos de venda na API Lanza (POST /api/veiculos).
+ * A API grava no banco. Este script não lê nem grava database/veiculos.json.
+ *
+ *   npx tsx scripts/cadastrar-veiculos-venda.ts
+ */
+import { compactPlaca, formatPlacaHyphen } from "../src/lib/placa.js";
+import { ENV_API, carregarEnvDoUsuario } from "./lib/carregarEnvUsuario.js";
+import { apiRequest } from "./lib/apiLanza.js";
 
 type VeiculoVendaInput = {
   dono: string;
@@ -76,31 +78,15 @@ const VEICULOS: VeiculoVendaInput[] = [
   },
 ];
 
-type VeiculoJson = Record<string, unknown> & {
-  id: string;
-  placa: string;
-  veiculos?: never;
-};
-
-type VeiculosDb = {
-  descricao?: string;
-  atualizadoEm?: string;
-  veiculos: VeiculoJson[];
-};
-
 function anoDeAnoModelo(anoModelo: string): number | undefined {
   const m = anoModelo.match(/\/(\d{4})$/);
   return m ? Number(m[1]) : undefined;
 }
 
-function upsertVeiculoVenda(db: VeiculosDb, input: VeiculoVendaInput): "novo" | "atualizado" {
-  const placa = formatPlacaHyphen(input.placa);
-  const idx = db.veiculos.findIndex((v) => placasIguais(String(v.placa), placa));
-  const ts = new Date().toISOString();
+function corpo(input: VeiculoVendaInput): Record<string, unknown> {
   const ano = anoDeAnoModelo(input.anoModelo);
-  const patch: VeiculoJson = {
-    ...(idx >= 0 ? db.veiculos[idx]! : { id: crypto.randomUUID() }),
-    placa,
+  const corpoApi: Record<string, unknown> = {
+    placa: formatPlacaHyphen(input.placa),
     marca: input.marca,
     modelo: input.modelo,
     marcaModelo: `${input.marca}/${input.modelo}`.replace(/\s+/g, " ").trim(),
@@ -115,50 +101,38 @@ function upsertVeiculoVenda(db: VeiculosDb, input: VeiculoVendaInput): "novo" | 
     proprietarioDocumento: input.documento,
     rastreameLabel: `${input.dono} — ${input.documento}`,
     clienteVinculadoId: null,
-    inicioLocacoes: undefined,
+    inicioLocacoes: null,
     valorSemanal: null,
     valorMensal: null,
     valorDiaria: null,
     valorCaucao: null,
-    atualizadoEm: ts,
   };
-  if (input.cor?.trim()) patch.cor = input.cor.trim();
-
-  if (patch.inicioLocacoes === undefined) delete patch.inicioLocacoes;
-
-  if (idx >= 0) {
-    db.veiculos[idx] = patch;
-    return "atualizado";
-  }
-  db.veiculos.push(patch);
-  return "novo";
+  if (input.cor?.trim()) corpoApi.cor = input.cor.trim();
+  return corpoApi;
 }
 
 async function main() {
-  const raw = fs.readFileSync(DB_PATH, "utf8");
-  const db = JSON.parse(raw) as VeiculosDb;
+  carregarEnvDoUsuario([...ENV_API]);
   const resultados: Array<{ placa: string; acao: string; id: string; dono: string }> = [];
 
   for (const v of VEICULOS) {
-    const acao = upsertVeiculoVenda(db, v);
-    const placa = formatPlacaHyphen(v.placa);
-    const registro = db.veiculos.find((x) => placasIguais(String(x.placa), placa))!;
+    const resp = await apiRequest<{
+      data?: { id?: string; placa?: string };
+      acao?: string;
+    }>("POST", "/api/veiculos", corpo(v));
     resultados.push({
-      placa: String(registro.placa),
-      acao,
-      id: String(registro.id),
+      placa: String(resp.data?.placa ?? formatPlacaHyphen(v.placa)),
+      acao: resp.acao ?? "enviado",
+      id: String(resp.data?.id ?? ""),
       dono: v.dono,
     });
   }
 
-  db.veiculos.sort((a, b) => compactPlaca(String(a.placa)).localeCompare(compactPlaca(String(b.placa))));
-  db.atualizadoEm = new Date().toISOString().slice(0, 10);
-  fs.writeFileSync(DB_PATH, `${JSON.stringify(db, null, 2)}\n`, "utf8");
-
+  resultados.sort((a, b) => compactPlaca(a.placa).localeCompare(compactPlaca(b.placa)));
   console.log(JSON.stringify({ total: resultados.length, veiculos: resultados }, null, 2));
 }
 
 main().catch((err) => {
-  console.error("ERRO:", err);
+  console.error("ERRO:", err instanceof Error ? err.message : err);
   process.exit(1);
 });

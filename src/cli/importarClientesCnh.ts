@@ -15,7 +15,7 @@ export async function main(argv: string[]): Promise<void> {
   importar-clientes-cnh [--raiz "D:/Dropbox/Aluguel Carros"] [--dry-run] [--com-rastreame]
 
 Varre pastas de contrato (DD.MM.AAAA - Nome) com arquivo CNH (.pdf, .jpg, .jpeg, .png…)
-e grava em database/clientes.json.
+e grava no cadastro de clientes (banco).
 
 Dados principais vêm do Contrato*.docx na mesma pasta (nome, CPF, endereço).
 CNH-e em PDF costuma ser imagem — a leitura usa OCR (JPEG embutido no PDF).

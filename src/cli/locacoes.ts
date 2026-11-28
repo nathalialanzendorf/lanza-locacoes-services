@@ -1,6 +1,3 @@
-import fs from "node:fs";
-import path from "node:path";
-
 import {
   excluirLocacao,
   gravarLocacao,
@@ -12,7 +9,7 @@ import {
   type TipoLocacao,
 } from "../lib/locacoesDb.js";
 import { CategoriaMovimentacao } from "../lib/domain/categoriaMovimentacao.js";
-import { REPO_ROOT } from "../lib/repoRoot.js";
+import { loadParceirosEVinculos, mapaParceiroPorVeiculo } from "../lib/parceirosVinculosDb.js";
 
 const HELP = `locacoes | movimentacao — skill cadastro-movimentacao (database/locacoes.json)
 
@@ -130,25 +127,7 @@ function excluir(argv: string[]): void {
 
 /** Mapa veiculoId -> nome do parceiro (igual ao montar-relatorio). */
 function donoPorVeiculo(): Map<string, string> {
-  const DB = path.join(REPO_ROOT, "database");
-  const read = (n: string): unknown =>
-    JSON.parse(fs.readFileSync(path.join(DB, n), "utf8"));
-  const parceiros = new Map(
-    (read("parceiros.json") as { parceiros: { id: string; nome: string }[] }).parceiros.map(
-      (p) => [p.id, p.nome] as const,
-    ),
-  );
-  const out = new Map<string, string>();
-  const vinc = (
-    read("parceiro-veiculo.json") as {
-      vinculos: { veiculoId: string; parceiroId: string }[];
-    }
-  ).vinculos;
-  for (const v of vinc) {
-    const nome = parceiros.get(v.parceiroId);
-    if (nome) out.set(v.veiculoId, nome);
-  }
-  return out;
+  return mapaParceiroPorVeiculo(loadParceirosEVinculos());
 }
 
 function sugerir(argv: string[]): void {

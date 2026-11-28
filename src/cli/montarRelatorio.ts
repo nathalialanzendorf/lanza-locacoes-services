@@ -1,15 +1,16 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { loadJsonDocumentForApi } from "@lanza/db";
 import { loadParceiroDespesasDb, loadParceiroDespesasDbAsync } from "../lib/parceiroDespesasDb.js";
-import { loadVeiculosDbAsync } from "../lib/veiculosDb.js";
+import {
+  loadParceirosEVinculos,
+  loadParceirosEVinculosAsync,
+  type ParceirosEVinculos,
+} from "../lib/parceirosVinculosDb.js";
+import { loadVeiculosDb, loadVeiculosDbAsync } from "../lib/veiculosDb.js";
 import { rastreadorValorFixo } from "../lib/rastreadorFixo.js";
 import { prestacaoContasBaseDir } from "../lib/lanzaPaths.js";
-import { REPO_ROOT } from "../lib/repoRoot.js";
 import { RELATORIOS_TMP_DIR } from "../lib/relatoriosPaths.js";
-
-const DB = path.join(REPO_ROOT, "database");
 
 const SEM_SEGURO = new Set(["luiz paulo", "jhonny", "baiano"]);
 
@@ -20,47 +21,33 @@ type PrestacaoDbSnapshot = {
   donoId: Record<string, string>;
 };
 
+function parceirosEDonos(
+  data: ParceirosEVinculos,
+): Pick<PrestacaoDbSnapshot, "parceiros" | "donoId"> {
+  return {
+    parceiros: Object.fromEntries(data.parceiros.map((p) => [p.id, p] as const)),
+    donoId: Object.fromEntries(data.vinculos.map((l) => [l.veiculoId, l.parceiroId] as const)),
+  };
+}
+
 function loadPrestacaoDbSnapshotSync(): PrestacaoDbSnapshot {
-  const load = (name: string): unknown =>
-    JSON.parse(fs.readFileSync(path.join(DB, name), "utf8"));
   return {
     despesas: loadParceiroDespesasDb().parceiroDespesas as Record<string, unknown>[],
-    veiculos: (load("veiculos.json") as { veiculos: Record<string, unknown>[] }).veiculos,
-    parceiros: Object.fromEntries(
-      (load("parceiros.json") as { parceiros: { id: string; nome: string }[] }).parceiros.map(
-        (p) => [p.id, p] as const,
-      ),
-    ),
-    donoId: Object.fromEntries(
-      (
-        load("parceiro-veiculo.json") as {
-          vinculos: { veiculoId: string; parceiroId: string }[];
-        }
-      ).vinculos.map((l) => [l.veiculoId, l.parceiroId] as const),
-    ),
+    veiculos: loadVeiculosDb().veiculos as Record<string, unknown>[],
+    ...parceirosEDonos(loadParceirosEVinculos()),
   };
 }
 
 async function loadPrestacaoDbSnapshotAsync(): Promise<PrestacaoDbSnapshot> {
-  const [parceiroDespesasDb, veiculosDb, parceirosDb, vinculosDb] = await Promise.all([
+  const [parceiroDespesasDb, veiculosDb, parceirosEVinculos] = await Promise.all([
     loadParceiroDespesasDbAsync(),
     loadVeiculosDbAsync(),
-    loadJsonDocumentForApi<{ parceiros?: { id: string; nome: string }[] }>(
-      path.join(DB, "parceiros.json"),
-      { parceiros: [] },
-    ),
-    loadJsonDocumentForApi<{ vinculos?: { veiculoId: string; parceiroId: string }[] }>(
-      path.join(DB, "parceiro-veiculo.json"),
-      { vinculos: [] },
-    ),
+    loadParceirosEVinculosAsync(),
   ]);
   return {
     despesas: parceiroDespesasDb.parceiroDespesas as Record<string, unknown>[],
     veiculos: veiculosDb.veiculos as Record<string, unknown>[],
-    parceiros: Object.fromEntries((parceirosDb.parceiros ?? []).map((p) => [p.id, p] as const)),
-    donoId: Object.fromEntries(
-      (vinculosDb.vinculos ?? []).map((l) => [l.veiculoId, l.parceiroId] as const),
-    ),
+    ...parceirosEDonos(parceirosEVinculos),
   };
 }
 

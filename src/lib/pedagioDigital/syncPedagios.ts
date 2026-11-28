@@ -17,14 +17,13 @@ import {
   type SincronizarClienteDespesaResult,
 } from "../clienteDespesasDb.js";
 import { useRelationalStore, upsertClienteDespesaRowToSql } from "@lanza/db";
-import { loadVeiculosDbAsync } from "../veiculosDb.js";
+import { loadVeiculosDb, loadVeiculosDbAsync } from "../veiculosDb.js";
 import { compactPlaca, formatPlacaHyphen } from "../placa.js";
 import {
   linhaFromClienteDespesa,
   pushIgnorado,
   type SyncAlteracaoLinha,
 } from "../sync/syncAlteracoes.js";
-import { REPO_ROOT } from "../repoRoot.js";
 import { CATEGORIA_PEDAGIO, isCategoriaPedagio, normalizarCategoriaPedagioNoDb } from "../pedagioCategoria.js";
 import { PedagioAuthError } from "./client.js";
 import {
@@ -275,13 +274,10 @@ function hamming(a: string, b: string): number {
 function loadAliasesPlaca(): Map<string, string> {
   const m = new Map<string, string>();
   try {
-    const p = path.join(REPO_ROOT, "database", "veiculos.json");
-    const j = JSON.parse(fs.readFileSync(p, "utf8")) as {
-      veiculos?: { placa?: string; placaAntiga?: string; ativo?: boolean }[];
-    };
-    for (const v of j.veiculos ?? []) {
-      if (v.ativo === false || !v.placa || !v.placaAntiga) continue;
-      m.set(compactPlaca(v.placaAntiga), compactPlaca(v.placa));
+    for (const v of loadVeiculosDb().veiculos) {
+      const antiga = (v as { placaAntiga?: string }).placaAntiga;
+      if (v.ativo === false || !v.placa || !antiga) continue;
+      m.set(compactPlaca(antiga), compactPlaca(v.placa));
     }
   } catch {
     // sem aliases: segue só com match exato/Hamming
@@ -414,13 +410,9 @@ export async function sincronizarPedagiosVeiculo(
 }
 
 function loadPlacasFrota(placaFiltro?: string): string[] {
-  const p = path.join(REPO_ROOT, "database", "veiculos.json");
-  const j = JSON.parse(fs.readFileSync(p, "utf8")) as {
-    veiculos?: { placa?: string; ativo?: boolean }[];
-  };
   const filtro = placaFiltro ? formatPlacaHyphen(placaFiltro) : null;
-  return (j.veiculos ?? [])
-    .filter((v) => v.ativo !== false)
+  return loadVeiculosDb()
+    .veiculos.filter((v) => v.ativo !== false)
     .map((v) => v.placa)
     .filter((p): p is string => !!p)
     .filter((p) => !filtro || formatPlacaHyphen(p) === filtro);
@@ -456,18 +448,14 @@ export async function loadPlacasParaSyncAsync(placaFiltro?: string): Promise<str
 export function loadPlacasParaSync(placaFiltro?: string): string[] {
   const list = loadPlacasFrota(placaFiltro);
   if (placaFiltro && list.length === 0) {
-    const p = path.join(REPO_ROOT, "database", "veiculos.json");
-    const j = JSON.parse(fs.readFileSync(p, "utf8")) as {
-      veiculos?: { placa?: string; ativo?: boolean }[];
-    };
     const alvo = formatPlacaHyphen(placaFiltro);
-    const existe = (j.veiculos ?? []).find(
+    const existe = loadVeiculosDb().veiculos.find(
       (v) => v.placa && formatPlacaHyphen(v.placa) === alvo,
     );
     if (existe) {
-      throw new Error(`Placa ${alvo} está inativa em veiculos.json — sync ocorre só para ativos.`);
+      throw new Error(`Placa ${alvo} está inativa — sync ocorre só para ativos.`);
     }
-    throw new Error(`Placa não encontrada em veiculos.json: ${placaFiltro}`);
+    throw new Error(`Placa não encontrada: ${placaFiltro}`);
   }
   return list;
 }

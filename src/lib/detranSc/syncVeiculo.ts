@@ -1,11 +1,7 @@
-import fs from "node:fs";
-import path from "node:path";
-
 import { CategoriaDespesaCliente } from "../domain/categoriaDespesaCliente.js";
 import type { DetranScInfracao } from "./types.js";
-import { loadVeiculosDbAsync } from "../veiculosDb.js";
+import { loadVeiculosDb, loadVeiculosDbAsync } from "../veiculosDb.js";
 import { formatPlacaHyphen } from "../placa.js";
-import { REPO_ROOT } from "../repoRoot.js";
 import {
   sincronizarClienteDespesa,
   atualizarPdfArquivoInfracao,
@@ -101,13 +97,9 @@ async function loadVeiculosFrotaAsync(placaFiltro?: string): Promise<VeiculoFrot
 }
 
 function loadVeiculosFrota(placaFiltro?: string): VeiculoFrota[] {
-  const p = path.join(REPO_ROOT, "database", "veiculos.json");
-  const j = JSON.parse(fs.readFileSync(p, "utf8")) as {
-    veiculos?: { placa?: string; renavam?: string; ativo?: boolean; ufRegistro?: string }[];
-  };
   const filtro = placaFiltro ? formatPlacaHyphen(placaFiltro) : null;
 
-  return (j.veiculos ?? [])
+  return loadVeiculosDb().veiculos
     // Sync atualiza apenas veículos ATIVOS (sync-veiculo/cliente é que tratam inativos).
     .filter((v) => v.ativo !== false)
     // DETRAN SC só tem dados de veículos registrados em SC — pular outras UFs.

@@ -11,7 +11,7 @@ import {
   type ClienteDespesaPatch,
   type ClienteDespesaRegistro,
 } from "../lib/clienteDespesasDb.js";
-import { REPO_ROOT } from "../lib/repoRoot.js";
+import { loadClientesDb } from "../lib/clientesDb.js";
 import { CategoriaDespesaCliente } from "../lib/domain/categoriaDespesaCliente.js";
 
 type LotePayload = {
@@ -27,13 +27,9 @@ type LotePayload = {
 };
 
 function loadClientesNomes(): Map<string, string> {
-  const p = path.join(REPO_ROOT, "database", "clientes.json");
   const map = new Map<string, string>();
   try {
-    const j = JSON.parse(fs.readFileSync(p, "utf8")) as {
-      clientes?: { id?: string; nome?: string }[];
-    };
-    for (const c of j.clientes ?? []) {
+    for (const c of loadClientesDb().clientes) {
       if (c.id && c.nome) map.set(c.id, c.nome);
     }
   } catch {

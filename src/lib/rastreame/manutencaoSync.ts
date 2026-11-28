@@ -10,17 +10,16 @@
  *   - sem id → dedupe por (rastreável + info + data) na listagem e, se não
  *     existir, POST; o id devolvido é guardado para as próximas execuções.
  */
-import fs from "node:fs";
 import crypto from "node:crypto";
 
 import { CategoriaDespesaCliente } from "../domain/categoriaDespesaCliente.js";
 import { compactPlaca } from "../placa.js";
+import { loadVeiculosDb } from "../veiculosDb.js";
 import { rastreameEspelhoGlobal } from "../rastreameEspelhoConfig.js";
 import {
   loadParceiroDespesasDb,
   marcarBaixaParceiroDespesa,
   marcarParceiroDespesaRastreameSync,
-  DB_VEICULOS,
   type ParceiroDespesaRegistro,
 } from "../parceiroDespesasDb.js";
 import {
@@ -79,10 +78,7 @@ function reconciliarBaixas(
 type VeiculoRastreavel = { id: string; placa: string; rastreavelKey: string | null };
 
 function loadVeiculosRastreavel(): VeiculoRastreavel[] {
-  const raw = JSON.parse(fs.readFileSync(DB_VEICULOS, "utf8")) as {
-    veiculos: { id: string; placa: string; rastreameRastreavelKey?: string | number }[];
-  };
-  return raw.veiculos.map((v) => ({
+  return loadVeiculosDb().veiculos.map((v) => ({
     id: v.id,
     placa: v.placa,
     rastreavelKey: v.rastreameRastreavelKey != null ? String(v.rastreameRastreavelKey) : null,

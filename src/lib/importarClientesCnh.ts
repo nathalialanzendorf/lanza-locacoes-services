@@ -7,8 +7,12 @@ import { extrairLocatarioDocx } from "./contratoExtrair.js";
 import { docxPlainText } from "./docxPlain.js";
 import { defaultContratosDir, readLanzaPaths } from "./lanzaPaths.js";
 import { listMotoristas } from "./rastreame/motorista.js";
-import { motoristaToCliente, normCpfKey } from "./rastreame/mapMotoristaCliente.js";
-import { REPO_ROOT } from "./repoRoot.js";
+import {
+  motoristaToCliente,
+  normCpfKey,
+  type ClienteImportado,
+} from "./rastreame/mapMotoristaCliente.js";
+import { gravarClienteAsync, loadClientesDbAsync } from "./clientesDb.js";
 
 const CNH_EXT = new Set([".pdf", ".jpg", ".jpeg", ".png", ".webp", ".jfif"]);
 const RESID_RE =
@@ -247,8 +251,6 @@ export function normNomeKey(nome: string): string {
 
 export { formatCpf, nomeDaPasta, parseDataPasta };
 
-const DB_CLIENTES = path.join(REPO_ROOT, "database", "clientes.json");
-
 export type ImportarCnhResult = {
   pastasComCnh: number;
   importados: number;
@@ -261,9 +263,9 @@ type DbShape = {
   atualizadoEm?: string;
 };
 
-function loadDb(): DbShape {
-  if (!fs.existsSync(DB_CLIENTES)) return { clientes: [] };
-  return JSON.parse(fs.readFileSync(DB_CLIENTES, "utf8")) as DbShape;
+async function loadDb(): Promise<DbShape> {
+  const db = await loadClientesDbAsync();
+  return { clientes: db.clientes as unknown as ClienteFromCnh[] };
 }
 
 function deepMergeCliente(a: ClienteFromCnh, b: ClienteFromCnh): ClienteFromCnh {
@@ -284,7 +286,10 @@ function deepMergeCliente(a: ClienteFromCnh, b: ClienteFromCnh): ClienteFromCnh 
   };
 }
 
-function mergeCliente(db: DbShape, novo: ClienteFromCnh): "novo" | "atualizado" {
+function mergeCliente(
+  db: DbShape,
+  novo: ClienteFromCnh,
+): { acao: "novo" | "atualizado"; registro: ClienteFromCnh } {
   const cpfKey = novo.cpf ? normCpfKey(String(novo.cpf)) : "";
   const cnhKey = String((novo.cnh as Record<string, string> | undefined)?.numeroRegistro ?? "").replace(
     /\D/g,
@@ -305,13 +310,14 @@ function mergeCliente(db: DbShape, novo: ClienteFromCnh): "novo" | "atualizado" 
   if (idx >= 0) {
     const existente = db.clientes[idx]!;
     novo.id = existente.id as string;
-    db.clientes[idx] = deepMergeCliente(existente, novo);
-    return "atualizado";
+    const registro = deepMergeCliente(existente, novo);
+    db.clientes[idx] = registro;
+    return { acao: "atualizado", registro };
   }
 
   novo.id = crypto.randomUUID();
   db.clientes.push(novo);
-  return "novo";
+  return { acao: "novo", registro: novo };
 }
 
 async function enrichFromRastreame(cliente: ClienteFromCnh): Promise<void> {
@@ -355,7 +361,7 @@ export async function importarClientesCnh(opts?: {
 
   if (pastas.length === 0) return result;
 
-  const db = loadDb();
+  const db = await loadDb();
 
   for (const item of pastas) {
     const cliente = await montarClienteFromPasta(item);
@@ -377,7 +383,8 @@ export async function importarClientesCnh(opts?: {
       continue;
     }
 
-    const acao = mergeCliente(db, cliente);
+    const { acao, registro } = mergeCliente(db, cliente);
+    await gravarClienteAsync(registro as ClienteImportado);
     if (acao === "novo") {
       result.importados++;
       console.log(`[OK novo] ${cliente.nome} (${cliente.cpf})`);
@@ -385,11 +392,6 @@ export async function importarClientesCnh(opts?: {
       result.atualizados++;
       console.log(`[OK atualizado] ${cliente.nome} (${cliente.cpf})`);
     }
-  }
-
-  if (!opts?.dryRun && (result.importados > 0 || result.atualizados > 0)) {
-    db.atualizadoEm = new Date().toISOString().slice(0, 10);
-    fs.writeFileSync(DB_CLIENTES, JSON.stringify(db, null, 2), "utf8");
   }
 
   return result;

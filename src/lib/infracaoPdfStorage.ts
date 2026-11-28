@@ -4,7 +4,7 @@ import path from "node:path";
 import type { ClienteDespesaRegistro } from "./clienteDespesasDb.js";
 import { defaultContratosDir, readLanzaPaths } from "./lanzaPaths.js";
 import { compactPlaca, formatPlacaHyphen } from "./placa.js";
-import { REPO_ROOT } from "./repoRoot.js";
+import { loadVeiculosDb } from "./veiculosDb.js";
 
 const PASTA_DEBITOS = "Débitos";
 
@@ -69,12 +69,10 @@ type VeiculoDb = {
 };
 
 function loadVeiculo(placa: string): VeiculoDb | null {
-  const p = path.join(REPO_ROOT, "database", "veiculos.json");
-  const j = JSON.parse(fs.readFileSync(p, "utf8")) as { veiculos?: VeiculoDb[] };
   const key = compactPlaca(placa);
-  return (
-    (j.veiculos ?? []).find((v) => v.placa && compactPlaca(v.placa) === key) ?? null
-  );
+  const v = loadVeiculosDb().veiculos.find((x) => x.placa && compactPlaca(x.placa) === key);
+  if (!v) return null;
+  return { placa: v.placa, pastaVeiculo: (v as { pastaVeiculo?: string }).pastaVeiculo };
 }
 
 /** Pasta do veículo em `documentosRaiz` (campo `pastaVeiculo` ou raiz). */

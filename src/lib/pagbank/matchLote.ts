@@ -4,13 +4,7 @@
 
  */
 
-import fs from "node:fs";
-
-import path from "node:path";
-
-
-
-import { normNomeKey } from "../clientesDb.js";
+import { loadClientesDb, normNomeKey } from "../clientesDb.js";
 
 import {
 
@@ -22,7 +16,6 @@ import {
 
 } from "../recebimento/baixaPlano.js";
 
-import { REPO_ROOT } from "../repoRoot.js";
 
 import {
 
@@ -140,13 +133,7 @@ type MatchCliente = {
 
 
 function loadClientesAtivos(): ClienteDb[] {
-
-  const p = path.join(REPO_ROOT, "database", "clientes.json");
-
-  const j = JSON.parse(fs.readFileSync(p, "utf8")) as { clientes?: ClienteDb[] };
-
-  return (j.clientes ?? []).filter((c) => c.ativo !== false && c.nome && c.id);
-
+  return loadClientesDb().clientes.filter((c) => c.ativo !== false && c.nome && c.id);
 }
 
 

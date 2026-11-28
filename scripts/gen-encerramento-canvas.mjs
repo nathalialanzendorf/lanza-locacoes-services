@@ -21,7 +21,7 @@ if (!jsonPath || !outPath) {
 }
 
 const j = JSON.parse(fs.readFileSync(jsonPath, "utf8"));
-const dados = encerramentoCanvasDados(j);
+const dados = await encerramentoCanvasDados(j);
 const slug = path.basename(outPath, ".canvas.tsx").replace(/^encerramento-/, "");
 const componentName = componentNameFromSlug("Encerramento", slug);
 const out = renderCanvasLayout("encerramento", { dados, componentName });

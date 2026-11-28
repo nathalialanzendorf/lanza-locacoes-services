@@ -7,16 +7,13 @@
  * Uso (raiz do repo) — bloqueado na CLI; endpoint API retorna 410:
  *   npx tsx src/run.ts rastreame-lancar-semanal ...
  */
-import fs from "node:fs";
-import path from "node:path";
-
 import { listarContratosAtivosNaSemana } from "../lib/contratosAtivosSemana.js";
 import { docxPlainText, extrairValorSemanalReais } from "../lib/docxPlain.js";
 import { defaultContratosDir } from "../lib/lanzaPaths.js";
 import { postGasto, fetchGastosList } from "../lib/rastreame/gasto.js";
 import { listMotoristas, type Motorista } from "../lib/rastreame/motorista.js";
 import { listRastreaveis, type Rastreavel } from "../lib/rastreame/rastreavel.js";
-import { REPO_ROOT } from "../lib/repoRoot.js";
+import { loadVeiculosDb } from "../lib/veiculosDb.js";
 
 /** Segunda-feira da mesma semana civil (domingo = fim de semana anterior). */
 function mondayOnOrBefore(d: Date): Date {
@@ -49,9 +46,11 @@ function infoEDataPadraoParaSemana(inicio: Date): { info: string; dataIso: strin
 type Veiculo = { placa: string; marcaModelo: string; anoModelo: string };
 
 function loadVeiculos(): Veiculo[] {
-  const p = path.join(REPO_ROOT, "database", "veiculos.json");
-  const j = JSON.parse(fs.readFileSync(p, "utf8")) as { veiculos: Veiculo[] };
-  return j.veiculos ?? [];
+  return loadVeiculosDb().veiculos.map((v) => ({
+    placa: v.placa,
+    marcaModelo: String(v.marcaModelo ?? ""),
+    anoModelo: String(v.anoModelo ?? ""),
+  }));
 }
 
 function norm(s: string): string {
