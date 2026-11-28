@@ -165,7 +165,7 @@ export const DETRAN_BROWSER_HOOK = String.raw`
     var base = "https://backend.detran.sc.gov.br/transito-api";
     var headers = { Accept: "application/json, text/plain, */*" };
     if (opts.auth) headers["Authorization"] = opts.auth;
-    if (opts.empresa) headers["X-Empresa"] = opts.empresa;
+    // O site do DETRAN não envia X-Empresa na consulta (só Authorization e X-App-Version).
     if (opts.appVersion) headers["X-App-Version"] = opts.appVersion;
 
     var reqUrl = base + "/veiculo/requisitar-consulta?p=" +

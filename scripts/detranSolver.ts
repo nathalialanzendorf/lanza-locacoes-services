@@ -860,7 +860,8 @@ async function main(): Promise<void> {
   if (planilha) console.log(`Excel (cópia extra): ${planilha.caminho}\n`);
   for (let i = 0; i < veiculos.length; i++) {
     const v = veiculos[i]!;
-    const renavam = String(v.renavam).replace(/\D/g, "");
+    // O portal DETRAN aceita o RENAVAM sem zeros à esquerda (ex.: 480715769, não 00480715769).
+    const renavam = String(v.renavam).replace(/\D/g, "").replace(/^0+/, "");
     const placaApi = compactPlaca(v.placa);
     try {
       const portalSid = sessaoPortal();
