@@ -3,7 +3,7 @@
  */
 import path from "node:path";
 
-import pdfParse from "pdf-parse";
+import { pdfParseUint8 } from "./pdfTexto.js";
 
 import {
   escolherMaiorImagemEmbutida,
@@ -395,14 +395,6 @@ const MAX_IMAGENS_OCR_PDF = 3;
 
 function crlvParseOk(parsed: CrlvParseResult): boolean {
   return Boolean(parsed.placa && (parsed.chassi || parsed.renavam));
-}
-
-/**
- * O pdf.js embutido no `pdf-parse` falha com "bad XRef entry" em vários PDFs válidos quando recebe
- * um `Buffer` do Node (pool interno / byteOffset). Com um `Uint8Array` próprio a leitura funciona.
- */
-function pdfParseUint8(buffer: Buffer) {
-  return pdfParse(new Uint8Array(buffer) as unknown as Buffer);
 }
 
 async function textoPdf(buffer: Buffer, avisoOcr: string): Promise<{ text: string; avisos: string[] }> {

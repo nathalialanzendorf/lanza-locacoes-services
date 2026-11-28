@@ -3,7 +3,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import pdfParse from "pdf-parse";
+import { pdfParseUint8 } from "../lib/pdfTexto.js";
 import { REPO_ROOT } from "../lib/repoRoot.js";
 import { readLanzaPaths } from "../lib/lanzaPaths.js";
 import { parseCrlvText } from "../lib/documentosParse.js";
@@ -86,7 +86,7 @@ function collectCrlvIndex(roots: string[]): Record<string, string> {
 
 async function extractPdfText(filePath: string): Promise<string> {
   const buf = fs.readFileSync(filePath);
-  const data = await pdfParse(buf);
+  const data = await pdfParseUint8(buf);
   return data.text || "";
 }
 

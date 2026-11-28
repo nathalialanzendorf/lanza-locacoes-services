@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import pdfParse from "pdf-parse";
+import { pdfParseUint8 } from "./pdfTexto.js";
 
 import { compactPlaca, formatPlacaHyphen } from "./placa.js";
 import { readLanzaPaths } from "./lanzaPaths.js";
@@ -136,7 +136,7 @@ export async function extrairSeguroComprovanteBuffer(
   buf: Buffer,
   opts: { filename: string; origem: string },
 ): Promise<SeguroBoletoExtraido | null> {
-  const parsed = await pdfParse(buf);
+  const parsed = await pdfParseUint8(buf);
   const fields = parseSeguroComprovanteText(parsed.text, {
     filename: opts.filename,
   });

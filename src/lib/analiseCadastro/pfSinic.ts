@@ -10,7 +10,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import pdfParse from "pdf-parse";
+import { pdfParseUint8 } from "../pdfTexto.js";
 
 import { REPO_ROOT } from "../repoRoot.js";
 import type { TriagemBrowser } from "./browser.js";
@@ -199,7 +199,7 @@ export async function consultarPfSinic(
     let texto = "";
     try {
       const buf = fs.readFileSync(arquivoFinal);
-      const parsed = await pdfParse(buf);
+      const parsed = await pdfParseUint8(buf);
       texto = parsed.text ?? "";
     } catch (e) {
       return {
