@@ -188,6 +188,45 @@ export function registerContratosRoutes(routes: RouteDef[]): void {
     }),
   });
 
+  const despesasAnteriores = compileRoute("/api/contratos/:id/despesas-anteriores-em-aberto");
+  routes.push({
+    method: "GET",
+    pattern: despesasAnteriores.regex,
+    paramNames: despesasAnteriores.paramNames,
+    handler: routeAsync(async (ctx) => {
+      try {
+        const renovacao = ctx.query.get("renovacao")?.trim().toLowerCase();
+        const data = await contratosWrite.listarDespesasAnterioresEmAberto(ctx.params.id, {
+          incluirPastaAtual: renovacao === "1" || renovacao === "true",
+        });
+        json(ctx.res, 200, { data });
+      } catch (err) {
+        handleServiceError(ctx, err);
+      }
+    }),
+  });
+
+  const incluirDespesasAnteriores = compileRoute("/api/contratos/:id/incluir-despesas-anteriores");
+  routes.push({
+    method: "POST",
+    pattern: incluirDespesasAnteriores.regex,
+    paramNames: incluirDespesasAnteriores.paramNames,
+    handler: routeAsync(async (ctx) => {
+      try {
+        const body = await readJsonBody<{ despesaIds?: string[] }>(ctx.req).catch(
+          () => ({}) as { despesaIds?: string[] },
+        );
+        const data = await contratosWrite.incluirDespesasAnterioresNoContrato(
+          ctx.params.id,
+          body.despesaIds?.length ? { despesaIds: body.despesaIds } : undefined,
+        );
+        json(ctx.res, 200, { data });
+      } catch (err) {
+        handleServiceError(ctx, err);
+      }
+    }),
+  });
+
   const sincronizar = compileRoute("/api/contratos/sincronizar");
   routes.push({
     method: "POST",

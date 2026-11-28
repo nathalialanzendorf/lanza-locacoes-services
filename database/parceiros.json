@@ -1,6 +1,6 @@
 {
   "descricao": "Proprietários dos veículos da frota. id = uuid. Chave de negócio: nome (único na prática).",
-  "atualizadoEm": "2026-07-19",
+  "atualizadoEm": "2026-11-15",
   "schemaParceiro": {
     "id": "uuid",
     "nome": "Nome do parceiro",
@@ -42,6 +42,10 @@
     {
       "id": "fd75fb0d-a4cf-4f06-837a-a8570cf6d106",
       "nome": "Nathalia"
+    },
+    {
+      "id": "5bcea782-6299-4254-a805-30014cc07d0a",
+      "nome": "Ramon"
     }
   ]
 }

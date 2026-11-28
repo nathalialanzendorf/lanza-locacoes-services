@@ -1,5 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
+import { isPgConnectionError } from "@lanza/db";
+
 import { resolveSyncRastreame } from "./lib-imports.js";
 
 export type ApiContext = {
@@ -62,6 +64,13 @@ export function handleServiceError(ctx: ApiContext, err: unknown): void {
   }
   if (err instanceof Error && err.name === "ReadOnlyBackendError") {
     json(ctx.res, 503, { error: err.message });
+    return;
+  }
+  if (isPgConnectionError(err)) {
+    json(ctx.res, 504, {
+      error:
+        "Ligação ao PostgreSQL expirou. Tente novamente em alguns segundos — o registo pode ter sido salvo.",
+    });
     return;
   }
   if (err instanceof Error) {

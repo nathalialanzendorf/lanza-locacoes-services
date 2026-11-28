@@ -108,6 +108,8 @@ export type MontarContratoDbInput = {
   caucaoSemanalParcelado?: CaucaoSemanalParcelado;
   /** Entrada da 1ª semana/período na retirada (cláusula 3.2). */
   semanaEntrada?: number;
+  /** Na renovação, transferir despesas em aberto de contratos anteriores para o novo contrato. */
+  incluirDespesasContratoAnterior?: boolean;
   /** Parcelas restantes do parcelamento do 1º período (cláusula 3.2). */
   semanaParcelasN?: number;
   /** Valor adicional por parcela no parcelamento (cláusula 3.2). */

@@ -28,8 +28,15 @@ export const LANZA_PRODUCTION_AWS_ROLE_ARN =
 
 export const LANZA_PRODUCTION_AWS_REGION = "us-east-1";
 
-/** Timeout ao obter conexão do pool PostgreSQL (ms) — menor que 10s. */
-export const PG_CONNECTION_TIMEOUT_MS = 8_000;
+/**
+ * Timeout ao abrir conexão nova no PostgreSQL (ms).
+ * Cobre DNS + TCP + TLS + autenticação IAM — na Vercel quase toda requisição
+ * paga isto, porque o pool vive só na memória da instância.
+ */
+export const PG_CONNECTION_TIMEOUT_MS = 15_000;
+
+/** Token IAM do RDS vale ~15 min; renovamos com margem de 2 min. */
+export const PG_IAM_TOKEN_TTL_MS = 13 * 60 * 1_000;
 
 /** Cancela queries SQL que excederem este tempo (ms) — evita hang indefinido no RDS. */
 export const PG_STATEMENT_TIMEOUT_MS = 25_000;

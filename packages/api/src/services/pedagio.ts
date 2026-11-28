@@ -3,6 +3,7 @@ import {
   excluirPlacaPorPlaca,
   findVeiculoByPlaca,
   formatPlacaHyphen,
+  consultarDebitosAvulsos,
   listarPassagens,
   listarPassagensLote,
   listarVeiculosPedagio,
@@ -96,11 +97,31 @@ function serializarPassagens(items: PassagemPedagio[]) {
     placa,
     dataHoraRaw,
     dataHoraIso,
+    passagemEm: dataHoraRaw || dataHoraIso,
     valor,
     praca,
+    pracaNome: praca,
     rodovia,
     emAberto,
   }));
+}
+
+export async function listarPassagensConsultaAvulsa(placa: string) {
+  if (!placa?.trim()) throw new HttpError(400, "Placa obrigatória");
+  try {
+    const items = await consultarDebitosAvulsos(placa);
+    return {
+      placa: formatPlacaHyphen(placa),
+      status: "aberto" as const,
+      fonte: "consulta-avulsa",
+      total: items.length,
+      items: serializarPassagens(items),
+    };
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
+    const message = err instanceof Error ? err.message : "Falha na consulta avulsa.";
+    throw new HttpError(502, message);
+  }
 }
 
 export async function listarPassagensPlaca(

@@ -48,7 +48,18 @@ function extractId(raw: Record<string, unknown>): string {
   return "";
 }
 
-async function pixPost(path: string, body: unknown): Promise<unknown> {
+/** Resposta da API com cabeçalhos (valores sensíveis não são impressos pelos scripts). */
+export type PixRespostaComCabecalhos = {
+  payload: unknown;
+  /** Nomes de todos os cabeçalhos da resposta. */
+  headerNames: string[];
+  /** Valores de Set-Cookie (sensíveis). */
+  setCookie: string[];
+  /** Valor do cabeçalho Authorization, se a resposta trouxer um (sensível). */
+  authorization?: string;
+};
+
+async function pixPostComCabecalhos(path: string, body: unknown): Promise<PixRespostaComCabecalhos> {
   const url = `${SIGAPAY_PIX_API_BASE}${path.startsWith("/") ? path : `/${path}`}`;
   const r = await fetchWithTimeout(url, {
     method: "POST",
@@ -73,7 +84,15 @@ async function pixPost(path: string, body: unknown): Promise<unknown> {
       `HTTP ${r.status}`;
     throw new Error(`SigaPay PIX: ${msg}`);
   }
-  return payload ?? {};
+  const headerNames: string[] = [];
+  r.headers.forEach((_v, k) => headerNames.push(k));
+  const setCookie = typeof r.headers.getSetCookie === "function" ? r.headers.getSetCookie() : [];
+  const authorization = r.headers.get("authorization") ?? undefined;
+  return { payload: payload ?? {}, headerNames, setCookie, authorization };
+}
+
+async function pixPost(path: string, body: unknown): Promise<unknown> {
+  return (await pixPostComCabecalhos(path, body)).payload;
 }
 
 export type PixRegularizacaoSolicitarResult = {
@@ -122,4 +141,24 @@ export async function verificarCodigoPixRegularizacao(
 
   const raw = asRecord(await pixPost("/regularization-pix-verify", { id: rpcId, code: otp }));
   return { id: rpcId, raw };
+}
+
+/** Passo 2 com cabeçalhos — igual a `verificarCodigoPixRegularizacao`, mas devolve cookies e Authorization. */
+export async function verificarCodigoPixComCabecalhos(
+  id: string,
+  code: string,
+): Promise<PixRegularizacaoVerificarResult & Omit<PixRespostaComCabecalhos, "payload">> {
+  const rpcId = id.trim();
+  const otp = code.replace(/\D/g, "");
+  if (!rpcId) throw new Error('Campo "id" é obrigatório.');
+  if (!otp) throw new Error('Campo "code" (OTP SMS) é obrigatório.');
+
+  const resp = await pixPostComCabecalhos("/regularization-pix-verify", { id: rpcId, code: otp });
+  return {
+    id: rpcId,
+    raw: asRecord(resp.payload),
+    headerNames: resp.headerNames,
+    setCookie: resp.setCookie,
+    authorization: resp.authorization,
+  };
 }

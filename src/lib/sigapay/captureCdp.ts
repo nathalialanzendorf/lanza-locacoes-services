@@ -73,6 +73,9 @@ let pollTimer: ReturnType<typeof setInterval> | null = null;
 let cap: Cap = {};
 let persistFn: SigapayCaptureStartOpts["persist"] | null = null;
 let persisting = false;
+/** Só cookies não bastam: precisam acompanhar um pedido à API SigaPay (pós-login). */
+let viuApiSigapay = false;
+const pathsVistos = new Set<string>();
 const pageSockets = new Map<string, WebSocket>();
 
 export function isSigapayCaptureAvailable(): boolean {
@@ -128,9 +131,15 @@ function cookieAnalytics(name: string): boolean {
   return /^(_ga|_gid|_cl|_gcl|_fbp|RT$|g_state)/i.test(name);
 }
 
+/** reCAPTCHA/Google também emitem cookies nas abas do portal (NID, _GRECAPTCHA…). */
+function dominioSigapay(domain: string | undefined): boolean {
+  return /sigapay|zonaazul/i.test(domain ?? "");
+}
+
 function montarCookieHeader(cookies: CdpCookie[]): string {
   const byName = new Map<string, string>();
   for (const c of cookies) {
+    if (!dominioSigapay(c.domain)) continue;
     if (!cookieAnalytics(c.name)) byName.set(c.name, c.value);
   }
   return [...byName].map(([k, v]) => `${k}=${v}`).join("; ");
@@ -149,7 +158,8 @@ function sessaoAutenticada(c: Cap): boolean {
 }
 
 function sessaoCompleta(c: Cap): boolean {
-  return sessaoAutenticada(c);
+  if (c.token?.trim()) return true;
+  return viuApiSigapay && sessaoAutenticada(c);
 }
 
 async function devtoolsUp(): Promise<boolean> {
@@ -266,6 +276,21 @@ function tratarRequest(url: string, headers: Record<string, string>): void {
     /\/api\b/i.test(url) ||
     /Aviso|Placa|Veiculo|list-logado|auth|login|usuario|sessao/i.test(url) ||
     Boolean(auth);
+
+  if (looksApi && !/login|auth|recaptcha/i.test(url)) viuApiSigapay = true;
+
+  if (looksApi) {
+    try {
+      const u = new URL(url);
+      const chave = `${u.origin}${u.pathname}`;
+      if (!pathsVistos.has(chave)) {
+        pathsVistos.add(chave);
+        console.log(`[sigapay-cdp] API ${chave}`);
+      }
+    } catch {
+      /* ignore */
+    }
+  }
 
   if (looksApi && sessaoCompleta(cap)) {
     void persistCapture().catch(() => {});
@@ -530,6 +555,7 @@ export async function startSigapayCapture(
   }
 
   cap = {};
+  viuApiSigapay = false;
   persisting = false;
   persistFn = opts?.persist ?? null;
   cleanupTimers();

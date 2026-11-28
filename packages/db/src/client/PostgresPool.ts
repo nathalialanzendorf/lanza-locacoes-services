@@ -7,6 +7,7 @@ import {
   getPgConfig,
   pgSslOptions,
   PG_CONNECTION_TIMEOUT_MS,
+  PG_IAM_TOKEN_TTL_MS,
   PG_STATEMENT_TIMEOUT_MS,
   type PgConfig,
 } from "../config.js";
@@ -14,8 +15,25 @@ import { loggedPgQuery } from "./pgSqlLog.js";
 
 const { Pool } = pg;
 
-/** Token IAM expira em ~15 min; renovamos com margem de 2 min. */
-const IAM_TOKEN_TTL_MS = 13 * 60 * 1000;
+/**
+ * Falha ao *abrir* a conexão — a query nunca chegou ao Postgres.
+ * Distinto de "Connection terminated unexpectedly", que pode cair no meio de
+ * uma gravação e portanto não é seguro repetir.
+ */
+export function isPgConnectPhaseError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  return /connection terminated due to connection timeout|timeout exceeded when trying to connect/i.test(
+    err.message,
+  );
+}
+
+/** Erro de ligação ao Postgres (abrir conexão ou perder no meio da query). */
+export function isPgConnectionError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  return /connection terminated|connection timeout|timeout exceeded when trying to connect|timeout expired/i.test(
+    err.message,
+  );
+}
 
 export type PostgresPoolOptions = {
   config?: PgConfig;
@@ -49,7 +67,7 @@ export class PostgresPool {
 
   private async buildPool(): Promise<pg.Pool> {
     const password = await resolvePgPassword(this.config);
-    this.passwordExpiresAt = Date.now() + IAM_TOKEN_TTL_MS;
+    this.passwordExpiresAt = Date.now() + PG_IAM_TOKEN_TTL_MS;
 
     return new Pool({
       host: this.config.host,
@@ -79,7 +97,16 @@ export class PostgresPool {
     label?: string,
   ): Promise<pg.QueryResult<T>> {
     const p = await this.getPool();
-    return loggedPgQuery<T>((sql, values) => p.query<T>(sql, values), text, params, label);
+    try {
+      return await loggedPgQuery<T>((sql, values) => p.query<T>(sql, values), text, params, label);
+    } catch (err) {
+      if (!isPgConnectPhaseError(err)) throw err;
+      // Cold start: a 1.ª tentativa gastou o orçamento a assinar o token IAM e a
+      // negociar TLS. Com o token em cache a 2.ª abre bem mais rápido.
+      console.warn("[lanza/db] conexão expirou ao abrir; a repetir uma vez");
+      const retry = await this.getPool();
+      return loggedPgQuery<T>((sql, values) => retry.query<T>(sql, values), text, params, label);
+    }
   }
 
   async close(): Promise<void> {

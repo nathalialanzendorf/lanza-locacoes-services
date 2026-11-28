@@ -260,6 +260,7 @@ export {
   sincronizarPedagiosVeiculo,
   processarPassagensJson,
   processarPassagensJsonLote,
+  processarPassagensPayloadLote,
   normalizarTitulosPedagioNoDb,
   normalizarTitulosPedagioNoDbAsync,
   loadPlacasParaSync,
@@ -272,6 +273,7 @@ export {
   sincronizarEstacionamentoVeiculo,
   processarAvisosJson,
   processarAvisosJsonLote,
+  processarAvisosPayloadLote,
   loadPlacasParaSync as loadPlacasParaSyncEstacionamento,
   loadPlacasParaSyncAsync as loadPlacasParaSyncEstacionamentoAsync,
 } from "../../../src/lib/sigapay/syncEstacionamento.js";
@@ -554,6 +556,12 @@ export {
 } from "../../../src/lib/contratoDespesasIniciais.js";
 
 export {
+  listarContratosAnterioresDoContrato,
+  listarDespesasAbertasContratosAnteriores,
+  incluirDespesasContratosAnterioresNoContrato,
+} from "../../../src/lib/contratoDespesasAnteriores.js";
+
+export {
   resolverPastaContratoFromDados,
   resolverNomeArquivoContrato,
   nomeArquivoContratoComExtensao,
@@ -699,6 +707,8 @@ export {
   type PassagemPedagio,
   type PassagemStatus,
 } from "../../../src/lib/pedagioDigital/passagens.js";
+
+export { consultarDebitosAvulsos } from "../../../src/lib/pedagioDigital/consultaAvulsaBrowser.js";
 
 export {
   listarAvisos,

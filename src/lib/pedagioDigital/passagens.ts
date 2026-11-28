@@ -30,9 +30,16 @@ export type PassagemPedagio = {
 function pickStr(o: Record<string, unknown>, keys: string[]): string {
   for (const k of keys) {
     const v = o[k];
-    if (v != null && String(v).trim()) return String(v).trim();
+    if (typeof v === "string" && v.trim()) return v.trim();
+    if (typeof v === "number" && Number.isFinite(v)) return String(v);
   }
   return "";
+}
+
+function pickNome(v: unknown): string {
+  if (typeof v === "string") return v.trim();
+  if (!v || typeof v !== "object") return "";
+  return pickStr(v as Record<string, unknown>, ["nome", "pracaNome", "descricao", "name"]);
 }
 
 function parseValor(v: unknown): number {
@@ -62,11 +69,17 @@ export function parsePassagemData(s: string): string | null {
 }
 
 function inferEmAberto(o: Record<string, unknown>): boolean {
-  const txt = pickStr(o, ["status", "situacao", "dsStatus", "statusPagamento", "stPagamento"]).toLowerCase();
-  if (/pago|quitad|liquidad|baixad/.test(txt)) return false;
+  const txt = pickStr(o, ["status", "situacao", "dsStatus", "statusPagamento", "stPagamento"])
+    .toLowerCase()
+    .replace(/[_-]+/g, " ");
+  // consulta-avulsa usa AGUARDANDO_PAGAMENTO — "pagamento" não pode cair em "pago".
+  if (/aguardando pagamento|em aberto|pendente|confirmad|devedor|n[aã]o pago|atrasad/.test(txt)) {
+    return true;
+  }
+  if (/\b(pago|quitado|liquidado|baixado)\b/.test(txt)) return false;
   // pedagiodigital: "Pendente" e "Confirmado" são débitos a cobrar (em aberto);
   // só "Pago/Quitado" sai como liquidado.
-  if (/aberto|pendente|confirmad|devedor|nao\s*pago|não\s*pago|atrasad/.test(txt)) return true;
+  if (/aberto/.test(txt)) return true;
   // Sem texto de status: tenta flags booleanas comuns.
   for (const k of ["pago", "blPago", "isPago", "quitado"]) {
     if (typeof o[k] === "boolean") return !(o[k] as boolean);
@@ -91,6 +104,7 @@ function normalizarPassagem(item: unknown): PassagemPedagio | null {
     ]) || "";
 
   const dataHoraRaw = pickStr(o, [
+    "passagemEm",
     "dataHora",
     "dataHoraPassagem",
     "dtPassagem",
@@ -100,11 +114,25 @@ function normalizarPassagem(item: unknown): PassagemPedagio | null {
   ]);
 
   const valor = parseValor(
-    o.valor ?? o.vlPassagem ?? o.vlPedagio ?? o.valorPedagio ?? o.total ?? o.vlTotal,
+    o.valor ??
+      o.valorPassagem ??
+      o.valorTarifa ??
+      o.tarifa ??
+      o.vlPassagem ??
+      o.vlPedagio ??
+      o.valorPedagio ??
+      o.total ??
+      o.vlTotal,
   );
 
-  const praca = pickStr(o, ["praca", "pracaPedagio", "dsPraca", "nomePraca", "local", "concessionaria"]) || null;
-  const rodovia = pickStr(o, ["rodovia", "dsRodovia", "via", "trecho", "concessao"]) || null;
+  const praca =
+    pickStr(o, ["pracaNome", "praca", "pracaPedagio", "dsPraca", "nomePraca", "local", "concessionaria"]) ||
+    pickNome(o.praca) ||
+    pickNome(o.pracaPedagio) ||
+    null;
+  const rodovia =
+    pickStr(o, ["rodovia", "dsRodovia", "via", "trecho", "concessao", "concessionariaNome", "nomeConcessao"]) ||
+    null;
 
   const dataHoraIso = parsePassagemData(dataHoraRaw);
 
@@ -134,10 +162,29 @@ function normalizarPassagem(item: unknown): PassagemPedagio | null {
   };
 }
 
+/** consulta-avulsa devolve `{ debitos: [{ itens: [...] }] }`, não uma lista plana. */
+function achatarDebitosAgrupados(raw: unknown): unknown[] | null {
+  if (!raw || typeof raw !== "object") return null;
+  const debitos = (raw as { debitos?: unknown }).debitos;
+  if (!Array.isArray(debitos)) return null;
+  const itens: unknown[] = [];
+  let agrupado = false;
+  for (const grupo of debitos) {
+    if (grupo && typeof grupo === "object" && Array.isArray((grupo as { itens?: unknown }).itens)) {
+      agrupado = true;
+      itens.push(...((grupo as { itens: unknown[] }).itens));
+    }
+  }
+  return agrupado ? itens : null;
+}
+
 /** Extrai e normaliza passagens de um payload já obtido (offline/debug). */
 export function extrairPassagens(raw: unknown): PassagemPedagio[] {
   // `itens` é a chave usada por /Passagem/list-logado (confirmado 28/06/2026).
-  const arr = pickArray(raw, ["itens", "passagens", "transacoes", "extrato", "items", "data"]);
+  // consulta-avulsa agrupa em `debitos[].itens` (passagemEm, pracaNome).
+  const arr =
+    achatarDebitosAgrupados(raw) ??
+    pickArray(raw, ["itens", "passagens", "transacoes", "extrato", "items", "data"]);
   return arr
     .map(normalizarPassagem)
     .filter((p): p is PassagemPedagio => p !== null);

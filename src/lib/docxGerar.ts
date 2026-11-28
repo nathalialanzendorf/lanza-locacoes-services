@@ -233,49 +233,6 @@ function appendRun(
   p.appendChild(r);
 }
 
-function ensureParagraphPr(doc: Document, p: Element): Element {
-  for (let i = 0; i < p.childNodes.length; i++) {
-    const n = p.childNodes[i]!;
-    if (n.nodeType === 1 && (n as Element).localName === "pPr") return n as Element;
-  }
-  const pPr = doc.createElementNS(W, "w:pPr");
-  if (p.firstChild) p.insertBefore(pPr, p.firstChild);
-  else p.appendChild(pPr);
-  return pPr;
-}
-
-/** Espaçamento de parágrafo Word (twips: 20 = 1pt). */
-function setParagraphSpacing(
-  doc: Document,
-  p: Element,
-  opts: { before?: number; after?: number },
-): void {
-  const pPr = ensureParagraphPr(doc, p);
-  let spacing: Element | null = null;
-  for (let i = 0; i < pPr.childNodes.length; i++) {
-    const n = pPr.childNodes[i]!;
-    if (n.nodeType === 1 && (n as Element).localName === "spacing") {
-      spacing = n as Element;
-      break;
-    }
-  }
-  if (!spacing) {
-    spacing = doc.createElementNS(W, "w:spacing");
-    pPr.appendChild(spacing);
-  }
-  if (opts.before != null) spacing.setAttributeNS(W, "before", String(opts.before));
-  if (opts.after != null) spacing.setAttributeNS(W, "after", String(opts.after));
-}
-
-function insertParagraphAfter(doc: Document, body: Element, ref: Element): Element {
-  const p = doc.createElementNS(W, "w:p");
-  const refPPr = ref.getElementsByTagNameNS(W, "pPr")[0];
-  if (refPPr) p.appendChild(refPPr.cloneNode(true));
-  if (ref.nextSibling) body.insertBefore(p, ref.nextSibling);
-  else body.appendChild(p);
-  return p;
-}
-
 function setParagraphRich(
   doc: Document,
   p: Element,
@@ -463,8 +420,119 @@ function formatNomeLocatarioContrato(nome: string): string {
 const ASSINATURA_LOCATARIO_TEMPLATE = "RAFAEL MOREIRA PONTEL";
 const ASSINATURA_LOCADOR_TEMPLATE = "JOSE FELIPE BARRETO RODRIGUES";
 
-/** Espaço vertical entre blocos de assinatura (locatário / locador). 720 twips ≈ 36pt. */
-const ASSINATURA_SPACING_TWIPS = 720;
+/**
+ * Metade da largura útil do modelo v3 (página 11906 twips, margens laterais 1440).
+ * Cada nome fica na própria coluna, então um locatário longo não empurra o locador para a linha de baixo.
+ */
+const ASSINATURA_COL_TWIPS = 4513;
+
+function wEl(doc: Document, tag: string): Element {
+  return doc.createElementNS(W, tag);
+}
+
+function wSet(el: Element, name: string, value: string): void {
+  el.setAttributeNS(W, `w:${name}`, value);
+}
+
+function paragrafoNomeAssinatura(doc: Document, text: string): Element {
+  const p = wEl(doc, "w:p");
+  const pPr = wEl(doc, "w:pPr");
+  pPr.appendChild(wEl(doc, "w:keepLines"));
+
+  const spacing = wEl(doc, "w:spacing");
+  wSet(spacing, "before", "0");
+  wSet(spacing, "after", "0");
+  wSet(spacing, "line", "240");
+  wSet(spacing, "lineRule", "auto");
+  pPr.appendChild(spacing);
+
+  const ind = wEl(doc, "w:ind");
+  wSet(ind, "left", "0");
+  wSet(ind, "right", "0");
+  wSet(ind, "firstLine", "0");
+  pPr.appendChild(ind);
+
+  const jc = wEl(doc, "w:jc");
+  wSet(jc, "val", "left");
+  pPr.appendChild(jc);
+  p.appendChild(pPr);
+  appendRun(doc, p, text, true);
+  return p;
+}
+
+function celulaNomeAssinatura(doc: Document, text: string, noWrap: boolean): Element {
+  const tc = wEl(doc, "w:tc");
+  const tcPr = wEl(doc, "w:tcPr");
+  const tcW = wEl(doc, "w:tcW");
+  wSet(tcW, "w", String(ASSINATURA_COL_TWIPS));
+  wSet(tcW, "type", "dxa");
+  tcPr.appendChild(tcW);
+  if (noWrap) tcPr.appendChild(wEl(doc, "w:noWrap"));
+  const vAlign = wEl(doc, "w:vAlign");
+  wSet(vAlign, "val", "center");
+  tcPr.appendChild(vAlign);
+  tc.appendChild(tcPr);
+  tc.appendChild(paragrafoNomeAssinatura(doc, text));
+  return tc;
+}
+
+function tabelaNomesAssinatura(doc: Document, nomeCliente: string, nomeLocador: string): Element {
+  const tbl = wEl(doc, "w:tbl");
+  const tblPr = wEl(doc, "w:tblPr");
+
+  const tblW = wEl(doc, "w:tblW");
+  wSet(tblW, "w", "5000");
+  wSet(tblW, "type", "pct");
+  tblPr.appendChild(tblW);
+
+  const jc = wEl(doc, "w:jc");
+  wSet(jc, "val", "left");
+  tblPr.appendChild(jc);
+
+  const tblInd = wEl(doc, "w:tblInd");
+  wSet(tblInd, "w", "0");
+  wSet(tblInd, "type", "dxa");
+  tblPr.appendChild(tblInd);
+
+  const borders = wEl(doc, "w:tblBorders");
+  for (const edge of ["top", "left", "bottom", "right", "insideH", "insideV"]) {
+    const b = wEl(doc, `w:${edge}`);
+    wSet(b, "val", "nil");
+    borders.appendChild(b);
+  }
+  tblPr.appendChild(borders);
+
+  const layout = wEl(doc, "w:tblLayout");
+  wSet(layout, "type", "fixed");
+  tblPr.appendChild(layout);
+
+  const mar = wEl(doc, "w:tblCellMar");
+  for (const edge of ["top", "left", "bottom", "right"]) {
+    const m = wEl(doc, `w:${edge}`);
+    wSet(m, "w", "0");
+    wSet(m, "type", "dxa");
+    mar.appendChild(m);
+  }
+  tblPr.appendChild(mar);
+  tbl.appendChild(tblPr);
+
+  const grid = wEl(doc, "w:tblGrid");
+  for (let i = 0; i < 2; i++) {
+    const col = wEl(doc, "w:gridCol");
+    wSet(col, "w", String(ASSINATURA_COL_TWIPS));
+    grid.appendChild(col);
+  }
+  tbl.appendChild(grid);
+
+  const tr = wEl(doc, "w:tr");
+  const trPr = wEl(doc, "w:trPr");
+  trPr.appendChild(wEl(doc, "w:cantSplit"));
+  tr.appendChild(trPr);
+  tr.appendChild(celulaNomeAssinatura(doc, nomeCliente, false));
+  tr.appendChild(celulaNomeAssinatura(doc, nomeLocador, true));
+  tbl.appendChild(tr);
+  return tbl;
+}
 
 function aplicarNomesAssinaturaFinal(
   dom: Document,
@@ -485,52 +553,21 @@ function aplicarNomesAssinaturaFinal(
   if (idxLocatario < 0) return;
 
   const pLoc = paragraphs[idxLocatario]!;
-  const fullLoc = getPText(pLoc);
-  const upLoc = fullLoc.toUpperCase();
+  const parent = pLoc.parentNode;
+  if (!parent) return;
 
-  if (idxLocador === idxLocatario) {
-    const idxLoc = upLoc.indexOf(ASSINATURA_LOCATARIO_TEMPLATE);
-    const idxLand = upLoc.indexOf(ASSINATURA_LOCADOR_TEMPLATE);
-    if (idxLand < 0 || idxLand <= idxLoc) {
-      setParagraphRich(dom, pLoc, [B(locNome)]);
-      return;
-    }
+  parent.insertBefore(
+    tabelaNomesAssinatura(dom, locNome, ASSINATURA_LOCADOR_TEMPLATE),
+    pLoc,
+  );
+  parent.removeChild(pLoc);
 
-    const mid = fullLoc
-      .slice(idxLoc + ASSINATURA_LOCATARIO_TEMPLATE.length, idxLand)
-      .replace(/\s+/g, " ")
-      .trim();
-
-    setParagraphRich(dom, pLoc, [B(locNome)]);
-    setParagraphSpacing(dom, pLoc, { after: ASSINATURA_SPACING_TWIPS / 2 });
-
-    const pSpacer = insertParagraphAfter(dom, body, pLoc);
-    setParagraphSpacing(dom, pSpacer, {
-      before: ASSINATURA_SPACING_TWIPS / 2,
-      after: ASSINATURA_SPACING_TWIPS / 2,
-    });
-
-    const pLand = insertParagraphAfter(dom, body, pSpacer);
-    const landSegs: [string, boolean][] = mid ? [N(`${mid} `)] : [];
-    landSegs.push(B(ASSINATURA_LOCADOR_TEMPLATE));
-    setParagraphRich(dom, pLand, landSegs);
-    setParagraphSpacing(dom, pLand, { before: ASSINATURA_SPACING_TWIPS / 2 });
-    return;
-  }
-
-  setParagraphRich(dom, pLoc, [B(locNome)]);
-  setParagraphSpacing(dom, pLoc, { after: ASSINATURA_SPACING_TWIPS / 2 });
-
-  if (idxLocador >= 0) {
-    const pLand = paragraphs[idxLocador]!;
-    if (idxLocador === idxLocatario + 1) {
-      const pSpacer = insertParagraphAfter(dom, body, pLoc);
-      setParagraphSpacing(dom, pSpacer, {
-        before: ASSINATURA_SPACING_TWIPS / 2,
-        after: ASSINATURA_SPACING_TWIPS / 2,
-      });
-    } else {
-      setParagraphSpacing(dom, pLand, { before: ASSINATURA_SPACING_TWIPS / 2 });
+  if (idxLocador <= idxLocatario) return;
+  for (let i = idxLocatario + 1; i <= idxLocador; i++) {
+    const p = paragraphs[i]!;
+    const t = getPText(p).trim();
+    if (!t || t.toUpperCase().includes(ASSINATURA_LOCADOR_TEMPLATE)) {
+      p.parentNode?.removeChild(p);
     }
   }
 }
@@ -595,6 +632,8 @@ export type GerarContratoDados = {
   caucaoSemanalParcelado?: CaucaoSemanalParcelado;
   /** Ajuste na cláusula 3.2 — parcelamento da primeira semana. */
   semanaParcelas?: SemanaParcelas;
+  /** Cláusula 3.3 — débito em aberto de contratos anteriores. */
+  debitosAnterioresEmAberto?: number;
   assinatura?: { data?: string; cidade?: string; estado?: string };
 };
 
@@ -634,6 +673,12 @@ function buildCaucaoParcelasText(cp: CaucaoParcelas, semana: number): string {
 function buildCaucaoSemanalParceladoText(cp: CaucaoSemanalParcelado): string {
   return (
     ` Onde o pagamento deverá ser efetuado juntamente com o pagamento semanal parcelado em ${cp.parcelas} (${parcelasExtensoFem(cp.parcelas)}) vezes, totalizando R$${brl(cp.valorParcela)} (${cap(valorExtenso(cp.valorParcela))}) por semana.`
+  );
+}
+
+function buildDebitosAnterioresText(valor: number): string {
+  return (
+    ` O LOCATÁRIO reconhece o débito em aberto de contratos anteriores no valor de R$${brl(valor)} (${cap(valorExtenso(valor))}), que permanece exigível.`
   );
 }
 
@@ -885,14 +930,18 @@ export function gerar(dados: GerarContratoDados): {
     aplicarSemanaParcelasClausula32(dom, body, dados.semanaParcelas, diaPag);
   }
 
+  const partesClausula33: string[] = [];
   if (dados.caucaoParcelas) {
-    aplicarSuffixClausula33(dom, body, buildCaucaoParcelasText(dados.caucaoParcelas, semana));
+    partesClausula33.push(buildCaucaoParcelasText(dados.caucaoParcelas, semana));
   } else if (dados.caucaoSemanalParcelado) {
-    aplicarSuffixClausula33(
-      dom,
-      body,
-      buildCaucaoSemanalParceladoText(dados.caucaoSemanalParcelado),
-    );
+    partesClausula33.push(buildCaucaoSemanalParceladoText(dados.caucaoSemanalParcelado));
+  }
+  const debitoAnterior = Number(dados.debitosAnterioresEmAberto ?? 0);
+  if (Number.isFinite(debitoAnterior) && debitoAnterior > 0) {
+    partesClausula33.push(buildDebitosAnterioresText(debitoAnterior));
+  }
+  if (partesClausula33.length) {
+    aplicarSuffixClausula33(dom, body, partesClausula33.join(""));
   }
 
   const assin = dados.assinatura ?? {};

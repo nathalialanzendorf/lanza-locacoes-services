@@ -18,8 +18,10 @@ import {
   processarDespesasDetranSc,
   processarPassagensJson,
   processarPassagensJsonLote,
+  processarPassagensPayloadLote,
   processarAvisosJson,
   processarAvisosJsonLote,
+  processarAvisosPayloadLote,
   loadPlacasParaSyncEstacionamento,
   processarRespostaDetranRs,
   processarRespostaDetranSc,
@@ -100,12 +102,16 @@ export type SyncDetranScOpts = SyncBaseOpts & {
 
 export type SyncPedagiosOpts = SyncBaseOpts & {
   jsonPath?: string;
+  /** Resposta de `Passagem/list-logado` já consultada no cliente (grava sem portal). */
+  payload?: unknown;
   normalizarTitulos?: boolean;
   onProgress?: (p: JobProgress) => void;
 };
 
 export type SyncEstacionamentoOpts = SyncBaseOpts & {
   jsonPath?: string;
+  /** Resposta de `Aviso/list-logado` já consultada no cliente (grava sem portal). */
+  payload?: unknown;
   onProgress?: (p: JobProgress) => void;
 };
 
@@ -263,6 +269,23 @@ async function runPedagios(opts: SyncPedagiosOpts) {
     return { modo: "normalizar-titulos", normalizar: r, push };
   }
 
+  if (opts.payload != null) {
+    const results = await processarPassagensPayloadLote(opts.payload, {
+      dryRun: opts.dryRun,
+      placa: opts.placa,
+    });
+    let push = null;
+    if (!opts.dryRun) {
+      push = await pushRecebimentosToRastreame({});
+    }
+    return {
+      modo: "payload",
+      ...resumoLista(results),
+      push,
+      alteracoes: flattenAlteracoesSync(results),
+    };
+  }
+
   if (opts.jsonPath && opts.placa) {
     await loadPlacasParaSyncAsync(opts.placa);
     const r = await processarPassagensJson(opts.placa, opts.jsonPath, {
@@ -352,6 +375,18 @@ async function runEstacionamento(opts: SyncEstacionamentoOpts) {
       fase: extra?.fase,
     });
   };
+
+  if (opts.payload != null) {
+    const results = await processarAvisosPayloadLote(opts.payload, {
+      dryRun: opts.dryRun,
+      placa: opts.placa,
+    });
+    return {
+      modo: "payload",
+      ...resumoLista(results),
+      alteracoes: flattenAlteracoesSync(results),
+    };
+  }
 
   if (opts.jsonPath && opts.placa) {
     await loadPlacasParaSyncAsync(opts.placa);

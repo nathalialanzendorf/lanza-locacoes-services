@@ -245,6 +245,17 @@ export async function processarAvisosJsonLote(
   opts?: { dryRun?: boolean; placa?: string },
 ): Promise<SyncEstacionamentoResult[]> {
   const raw = JSON.parse(fs.readFileSync(path.resolve(jsonPath), "utf8"));
+  return processarAvisosPayloadLote(raw, opts);
+}
+
+/**
+ * Mesmo que `processarAvisosJsonLote`, mas recebe a resposta de `list-logado`
+ * já lida (payload enviado pelo cliente via API).
+ */
+export async function processarAvisosPayloadLote(
+  raw: unknown,
+  opts?: { dryRun?: boolean; placa?: string },
+): Promise<SyncEstacionamentoResult[]> {
   const placas = await loadPlacasParaSyncAsync(opts?.placa);
   const porPlaca = await agruparPorPlacaAsync(extrairAvisos(raw), placas);
   return Promise.all(

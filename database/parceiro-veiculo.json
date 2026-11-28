@@ -1,6 +1,6 @@
 {
   "descricao": "Vínculo veículo–parceiro. id = uuid. veiculoId -> veiculos.json; parceiroId -> parceiros.json.",
-  "atualizadoEm": "2026-07-19",
+  "atualizadoEm": "2026-11-15",
   "vinculos": [
     {
       "id": "f499833d-de1d-4a63-9e01-3e997ef5b18c",
@@ -20,7 +20,7 @@
     {
       "id": "bfc9f2d9-7110-4fd1-a53a-3c0d82cbe9ed",
       "veiculoId": "359000ba-3b11-4d88-be89-94bb583e4e0d",
-      "parceiroId": "7cf2a9d9-a727-404a-9071-bb541e72fa1e"
+      "parceiroId": "5bcea782-6299-4254-a805-30014cc07d0a"
     },
     {
       "id": "cedab8aa-32de-411b-a11e-6e20fcb80d3b",
@@ -30,7 +30,7 @@
     {
       "id": "ce9180a7-9583-48bb-a765-07ac2204945e",
       "veiculoId": "c033803d-2348-4bbf-9b7b-d779c8c23448",
-      "parceiroId": "bfa9cfce-2d84-40f6-9208-a353bf71f4fa"
+      "parceiroId": "0fc49e16-dd0d-414a-b014-d77944150905"
     },
     {
       "id": "3ff84621-15f5-41fc-851c-3aa0870b7036",
@@ -40,7 +40,7 @@
     {
       "id": "5643529e-a39f-4074-a8d6-5d7e0af2eda9",
       "veiculoId": "f4ec129c-454e-4572-b0a2-78adac59b051",
-      "parceiroId": "0fc49e16-dd0d-414a-b014-d77944150905"
+      "parceiroId": "bfa9cfce-2d84-40f6-9208-a353bf71f4fa"
     },
     {
       "id": "33f22a02-e81e-4cfa-a588-0273d92fe6a3",
@@ -96,6 +96,21 @@
       "id": "1c6f891d-3598-4543-bf9a-b7e35cb621a5",
       "veiculoId": "1f46546e-ee6c-4de8-a02b-39df98b870f0",
       "parceiroId": "fd75fb0d-a4cf-4f06-837a-a8570cf6d106"
+    },
+    {
+      "id": "3cc38214-d308-4b67-8992-489a0fdbff13",
+      "veiculoId": "d23baf7e-4483-4cec-b8fe-6630473922aa",
+      "parceiroId": "7cf2a9d9-a727-404a-9071-bb541e72fa1e"
+    },
+    {
+      "id": "b7e4c1a2-6d58-4f0e-9a33-2c8f5e1d0b47",
+      "veiculoId": "e2af98ed-402d-4fa0-b8ec-31d4a10b4c26",
+      "parceiroId": "0fc49e16-dd0d-414a-b014-d77944150905"
+    },
+    {
+      "id": "3ff3271e-f7af-4fcb-bebb-d15460f30f80",
+      "veiculoId": "dfaf8d4f-9ef7-43df-9e94-fac9cfcf615d",
+      "parceiroId": "5bcea782-6299-4254-a805-30014cc07d0a"
     }
   ]
 }

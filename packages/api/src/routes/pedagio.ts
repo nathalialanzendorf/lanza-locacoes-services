@@ -72,6 +72,23 @@ export function registerPedagioRoutes(routes: RouteDef[]): void {
     }),
   });
 
+  const consultaAvulsa = compileRoute("/api/pedagio/consulta-avulsa");
+  routes.push({
+    method: "GET",
+    pattern: consultaAvulsa.regex,
+    paramNames: consultaAvulsa.paramNames,
+    handler: routeAsync(async (ctx) => {
+      const placaQ = ctx.query.get("placa")?.trim();
+      if (!placaQ) return badRequest(ctx, 'Query "placa" é obrigatória');
+      try {
+        const data = await pedagioService.listarPassagensConsultaAvulsa(placaQ);
+        json(ctx.res, 200, data);
+      } catch (err) {
+        handleServiceError(ctx, err);
+      }
+    }),
+  });
+
   const passagens = compileRoute("/api/pedagio/passagens");
   routes.push({
     method: "GET",

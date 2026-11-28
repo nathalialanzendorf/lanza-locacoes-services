@@ -11,6 +11,8 @@ import {
   excluirContratoAsync,
   gerar,
   gerarDespesasIniciaisContratoAsync,
+  incluirDespesasContratosAnterioresNoContrato,
+  listarDespesasAbertasContratosAnteriores,
   ensurePdfFromDocx,
   montarDadosContratoFromDbAsync,
   nomeArquivoContratoComExtensao,
@@ -21,7 +23,12 @@ import {
   type MontarContratoDbInput,
   type MotivoEncerramento,
 } from "../lib-imports.js";
-import { hasContratoAssinadoColumns, hasDocumentoGeradoColumns, hasDocumentoGeradoVersaoColumn } from "@lanza/db";
+import {
+  hasContratoAssinadoColumns,
+  hasDocumentoGeradoColumns,
+  hasDocumentoGeradoVersaoColumn,
+  queryClienteDespesasFromSql,
+} from "@lanza/db";
 import { HttpError } from "../http.js";
 import * as contratosService from "./contratos.js";
 import * as documentos from "./documentos.js";
@@ -239,6 +246,10 @@ async function executarContratoModo(
   let clienteStatus = null;
   let despesasIniciais = null;
   let despesasIniciaisAviso: string | null = null;
+  let despesasAnterioresIncluidas: Awaited<
+    ReturnType<typeof incluirDespesasContratosAnterioresNoContrato>
+  > | null = null;
+  let despesasAnterioresAviso: string | null = null;
   if (modo === "criar" && reg) {
     const montarInput =
       "placa" in input && input.placa && "semana" in input && input.semana != null
@@ -264,6 +275,29 @@ async function executarContratoModo(
     }
   }
 
+  if (modo === "renovar" && reg) {
+    const incluirDespesas =
+      "incluirDespesasContratoAnterior" in input &&
+      input.incluirDespesasContratoAnterior === true;
+    if (incluirDespesas) {
+      try {
+        despesasAnterioresIncluidas = await withStepTimeout(
+          "Inclusão de despesas anteriores",
+          POS_SAVE_TIMEOUT_MS,
+          () => incluirDespesasContratosAnterioresNoContrato(reg!.id),
+        );
+      } catch (err) {
+        despesasAnterioresAviso =
+          err instanceof StepTimeoutError
+            ? "Contrato renovado. Despesas anteriores não foram incluídas a tempo — use Incluir despesas na edição do contrato."
+            : err instanceof Error
+              ? err.message
+              : String(err);
+        console.error("[contratos] falha despesas anteriores:", despesasAnterioresAviso);
+      }
+    }
+  }
+
   return {
     modo,
     proximaVersao,
@@ -272,6 +306,8 @@ async function executarContratoModo(
     clienteStatus,
     despesasIniciais,
     despesasIniciaisAviso,
+    despesasAnterioresIncluidas,
+    despesasAnterioresAviso,
     documento: null,
   };
 }
@@ -376,6 +412,15 @@ async function gerarDocumentoContratoLocal(
   reg: ContratoRegistro,
 ): Promise<Omit<GerarDocumentoContratoResult, "documentoDocxStorageKey" | "documentoPdfStorageKey" | "documentoGeradoEm">> {
   const dados = await montarDadosContratoFromRegistroAsync(reg);
+  if (reg.clienteId?.trim()) {
+    const debitos = await queryClienteDespesasFromSql({
+      clienteId: reg.clienteId.trim(),
+      emAberto: true,
+      descricaoIlike: "contratos anteriores",
+    });
+    const total = debitos.reduce((soma, row) => soma + Number(row.valorMulta ?? 0), 0);
+    if (total > 0) dados.debitosAnterioresEmAberto = Math.round(total * 100) / 100;
+  }
   normalizePaths(dados);
   const gerado = gerar(dados);
   if (!gerado.pdf && gerado.docx) {
@@ -653,4 +698,26 @@ export async function downloadContratoAssinado(id: string): Promise<{
     contentType: blob?.contentType ?? mimeFromFilename(nome),
     filename: nome,
   };
+}
+
+export async function listarDespesasAnterioresEmAberto(
+  contratoId: string,
+  opts?: { incluirPastaAtual?: boolean },
+) {
+  try {
+    return await listarDespesasAbertasContratosAnteriores(contratoId, opts);
+  } catch (err) {
+    throw new HttpError(400, err instanceof Error ? err.message : String(err));
+  }
+}
+
+export async function incluirDespesasAnterioresNoContrato(
+  contratoId: string,
+  opts?: { despesaIds?: string[] },
+) {
+  try {
+    return await incluirDespesasContratosAnterioresNoContrato(contratoId, opts);
+  } catch (err) {
+    throw new HttpError(400, err instanceof Error ? err.message : String(err));
+  }
 }

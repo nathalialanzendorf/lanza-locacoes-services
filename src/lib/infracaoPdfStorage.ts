@@ -8,6 +8,61 @@ import { REPO_ROOT } from "./repoRoot.js";
 
 const PASTA_DEBITOS = "Débitos";
 
+/** Espelho dos PDFs de multa: uma subpasta por placa. */
+const MULTAS_POR_PLACA_PADRAO = path.join(
+  "G:\\My Drive",
+  "Lanza Locações",
+  "Multas por placa",
+);
+
+export function pastaMultasPorPlaca(): string {
+  const env = process.env.MULTAS_POR_PLACA_DIR?.trim();
+  return env || MULTAS_POR_PLACA_PADRAO;
+}
+
+/**
+ * Copia o PDF para `Multas por placa/{PLACA}/`. Idempotente: mesmo tamanho não regrava.
+ * `origem` pode ser o buffer recém-baixado ou o caminho de um PDF que já está em disco.
+ */
+export function espelharPdfMultasPorPlaca(
+  origem: string | Buffer,
+  placa: string,
+  nome: string,
+  opts?: { dryRun?: boolean },
+): { abs: string; aviso: string } {
+  const dir = path.join(pastaMultasPorPlaca(), compactPlaca(placa));
+  const abs = path.join(dir, nome);
+  if (opts?.dryRun) return { abs, aviso: `[dry-run] PDF placa → ${abs}` };
+
+  fs.mkdirSync(dir, { recursive: true });
+
+  if (Buffer.isBuffer(origem)) {
+    if (fs.existsSync(abs)) {
+      const st = fs.statSync(abs);
+      if (st.size === origem.length && st.size > 64) {
+        return { abs, aviso: `PDF placa já existe: ${abs}` };
+      }
+    }
+    fs.writeFileSync(abs, origem);
+    return { abs, aviso: `PDF placa gravado: ${abs}` };
+  }
+
+  const src = path.resolve(origem);
+  if (path.resolve(abs) === src) return { abs, aviso: `PDF placa já no destino: ${abs}` };
+  if (!pdfValidoNoDisco(src)) {
+    return { abs, aviso: `PDF de origem inválido, não copiei: ${src}` };
+  }
+  if (fs.existsSync(abs)) {
+    const dest = fs.statSync(abs);
+    const from = fs.statSync(src);
+    if (dest.size === from.size && dest.size > 64) {
+      return { abs, aviso: `PDF placa já existe: ${abs}` };
+    }
+  }
+  fs.copyFileSync(src, abs);
+  return { abs, aviso: `PDF placa gravado: ${abs}` };
+}
+
 type VeiculoDb = {
   placa?: string;
   pastaVeiculo?: string;
@@ -154,6 +209,17 @@ export function salvarPdfInfracao(
   const avisos: string[] = [];
   const nome = nomeArquivoPdfInfracao(reg.autoInfracao, reg.veiculoId, opts?.tipo ?? "ait");
   let pdfArquivo: string | null = null;
+
+  try {
+    const espelho = espelharPdfMultasPorPlaca(buffer, reg.veiculoId, nome, {
+      dryRun: opts?.dryRun,
+    });
+    avisos.push(espelho.aviso);
+  } catch (e) {
+    avisos.push(
+      `Falha ao gravar PDF em Multas por placa: ${e instanceof Error ? e.message : String(e)}`,
+    );
+  }
 
   if (destinos.length === 0) {
     avisos.push(

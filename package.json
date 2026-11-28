@@ -9,6 +9,9 @@
   ],
   "scripts": {
     "lanza": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/lanza.ps1",
+    "principal-condutor": "tsx scripts/atualizarPrincipalCondutor.ts",
+    "pedagio": "tsx scripts/consultarPedagio.ts",
+    "estacionamento": "tsx scripts/consultarEstacionamento.ts",
     "run": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/lanza.ps1",
     "typecheck": "tsc --noEmit",
     "typecheck:api": "tsc --noEmit -p packages/api",
@@ -64,6 +67,7 @@
     "@xmldom/xmldom": "^0.8.10",
     "docx-to-pdf-wasm": "^0.1.0",
     "esbuild": "^0.25.12",
+    "exceljs": "^4.4.0",
     "jose": "^5.10.0",
     "pdf-parse": "^1.1.1",
     "pg": "^8.14.1",

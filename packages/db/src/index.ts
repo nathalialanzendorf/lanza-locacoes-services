@@ -9,6 +9,7 @@ export {
   LANZA_PRODUCTION_AWS_ROLE_ARN,
   LANZA_PRODUCTION_AWS_REGION,
   PG_CONNECTION_TIMEOUT_MS,
+  PG_IAM_TOKEN_TTL_MS,
   type PgConfig,
   type PgSslMode,
 } from "./config.js";
@@ -33,6 +34,8 @@ export {
   setVercelPostgresPool,
   ensureVercelPgPool,
   getVercelPoolInitError,
+  isPgConnectPhaseError,
+  isPgConnectionError,
   type PostgresPoolOptions,
 } from "./client/PostgresPool.js";
 

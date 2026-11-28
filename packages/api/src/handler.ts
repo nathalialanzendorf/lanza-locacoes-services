@@ -22,14 +22,6 @@ async function bootstrapPostgres(): Promise<void> {
   }
 }
 
-function warmupOcrLocal(): void {
-  void import("../../../src/lib/documentoOcr.js")
-    .then((m) => m.warmupOcrWorker())
-    .catch((err) => {
-      console.warn("[lanza] OCR warmup ignorado:", err instanceof Error ? err.message : err);
-    });
-}
-
 let appServer: Server | null = null;
 let appLoadError: string | null = null;
 let appLoading: Promise<Server> | null = null;
@@ -108,7 +100,8 @@ function runBootstrapOnce(): void {
   if (bootstrapped) return;
   bootstrapped = true;
   void bootstrapPostgres();
-  warmupOcrLocal();
+  // OCR não arranca aqui: tesseract/sharp disputam o threadpool com o DNS
+  // da conexão Postgres. A leitura de documento corre noutra função Vercel.
 }
 
 let gateway: Server | null = null;

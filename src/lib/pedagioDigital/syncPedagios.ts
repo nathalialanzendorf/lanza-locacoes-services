@@ -382,6 +382,17 @@ export async function processarPassagensJsonLote(
   opts?: { dryRun?: boolean; placa?: string },
 ): Promise<SyncPedagiosResult[]> {
   const raw = JSON.parse(fs.readFileSync(path.resolve(jsonPath), "utf8"));
+  return processarPassagensPayloadLote(raw, opts);
+}
+
+/**
+ * Mesmo que `processarPassagensJsonLote`, mas recebe a resposta de `list-logado`
+ * já lida (payload enviado pelo cliente via API). Não abre ficheiro nem portal.
+ */
+export async function processarPassagensPayloadLote(
+  raw: unknown,
+  opts?: { dryRun?: boolean; placa?: string },
+): Promise<SyncPedagiosResult[]> {
   const placas = await loadPlacasParaSyncAsync(opts?.placa);
   const porPlaca = await agruparPorPlacaAsync(extrairPassagens(raw), placas);
   return Promise.all(

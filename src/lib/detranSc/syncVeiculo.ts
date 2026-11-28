@@ -33,7 +33,13 @@ import {
   vincularClienteDespesaInfracaoAsync,
   type InfracaoRegistro,
 } from "../infracoesDb.js";
-import { caminhoRelativoPdfSalvo, localizarPdfInfracaoExistente, salvarPdfInfracao } from "../infracaoPdfStorage.js";
+import {
+  caminhoRelativoPdfSalvo,
+  espelharPdfMultasPorPlaca,
+  localizarPdfInfracaoExistente,
+  nomeArquivoPdfInfracao,
+  salvarPdfInfracao,
+} from "../infracaoPdfStorage.js";
 import {
   sincronizarParceiroDespesaAsync,
   removerParceiroDespesaPorOrigemAsync,
@@ -378,6 +384,19 @@ async function tentarBaixarPdfInfracao(
 
   if (aitExistente) {
     avisos.push(`${m.autoInfracao} [AIT]: PDF já existe (pulado): ${aitExistente}`);
+    try {
+      const esp = espelharPdfMultasPorPlaca(
+        aitExistente,
+        placa,
+        nomeArquivoPdfInfracao(m.autoInfracao, placa, "ait"),
+        { dryRun: opts?.dryRun },
+      );
+      avisos.push(`${m.autoInfracao} [AIT]: ${esp.aviso}`);
+    } catch (e) {
+      avisos.push(
+        `${m.autoInfracao} [AIT]: falha ao copiar para Multas por placa: ${e instanceof Error ? e.message : String(e)}`,
+      );
+    }
     if (!opts?.dryRun && !registro.pdfArquivo) {
       const rel = caminhoRelativoPdfSalvo(aitExistente);
       await atualizarPdfArquivoInfracaoDbAsync(m.autoInfracao, rel);
@@ -387,6 +406,19 @@ async function tentarBaixarPdfInfracao(
   }
   if (naExistente) {
     avisos.push(`${m.autoInfracao} [NA]: PDF já existe (pulado): ${naExistente}`);
+    try {
+      const esp = espelharPdfMultasPorPlaca(
+        naExistente,
+        placa,
+        nomeArquivoPdfInfracao(m.autoInfracao, placa, "na"),
+        { dryRun: opts?.dryRun },
+      );
+      avisos.push(`${m.autoInfracao} [NA]: ${esp.aviso}`);
+    } catch (e) {
+      avisos.push(
+        `${m.autoInfracao} [NA]: falha ao copiar para Multas por placa: ${e instanceof Error ? e.message : String(e)}`,
+      );
+    }
     if (!opts?.dryRun && !opts?.notificacaoPdfArquivo) {
       await atualizarNotificacaoPdfArquivoInfracaoDbAsync(
         m.autoInfracao,
