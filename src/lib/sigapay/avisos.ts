@@ -101,6 +101,7 @@ function normalizarAviso(item: unknown): AvisoEstacionamento | null {
     "dtIrregularidade",
     "dataIrregularidade",
     "dataAutuacao",
+    "notified_at",
   ]);
 
   const valor = parseValor(
@@ -119,6 +120,7 @@ function normalizarAviso(item: unknown): AvisoEstacionamento | null {
       "municipio",
       "unidade",
       "dsUnidade",
+      "operation",
       "local",
       "endereco",
       "logradouro",
