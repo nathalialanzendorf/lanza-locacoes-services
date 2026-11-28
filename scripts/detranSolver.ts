@@ -48,6 +48,7 @@ import {
 import { PlanilhaMultasExcel } from "../src/lib/planilhaMultasExcel.js";
 import { compactPlaca } from "../src/lib/placa.js";
 import { DETRAN_BROWSER_HOOK } from "./detranBrowserHook.js";
+import { carregarEnvDoUsuario, ENV_API } from "./lib/carregarEnvUsuario.js";
 import { cadastroDaFrota, carregarFrotaLanza } from "./lib/frotaLanza.js";
 import { montarMensagensInfracoes, type ConsultaInfracao } from "./lib/mensagemInfracoesDetran.js";
 
@@ -531,6 +532,7 @@ async function main(): Promise<void> {
   const placaFiltro = placaIdx >= 0 ? args[placaIdx + 1] : undefined;
 
   fs.mkdirSync(OUT_DIR, { recursive: true });
+  carregarEnvDoUsuario([...ENV_API]);
   loadEnvLocal();
   // Fora do dry-run, a gravação é sempre pela API: falha de autenticação aborta agora,
   // antes de abrir o Chrome, em vez de no meio da frota.

@@ -35,6 +35,7 @@ import WebSocket from "ws";
 
 import { nomeProprio, parseTituloVeiculo } from "../src/lib/principalCondutorPeriodo.js";
 import { apiRequest } from "./lib/apiLanza.js";
+import { carregarEnvDoUsuario, ENV_API } from "./lib/carregarEnvUsuario.js";
 import { irParaHome, lerVeiculoCelular, nomeContaNoCelular, type LeituraCelular } from "./lib/celularCnh.js";
 import { carregarFrota, type FrotaCarregada, type VeiculoFrota } from "./lib/frotaFonte.js";
 import { montarMensagemMulta, SEM_INDICACAO } from "./lib/mensagemMultaWhatsapp.js";
@@ -1313,6 +1314,7 @@ function lerPlano(args: string[]): Plano {
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
+  carregarEnvDoUsuario([...ENV_API]);
   const dryRun = args.includes("--dry-run");
   const plano = lerPlano(args);
   const placaIdx = args.indexOf("--placa");

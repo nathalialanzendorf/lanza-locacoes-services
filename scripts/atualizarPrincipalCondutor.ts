@@ -24,6 +24,7 @@ import ExcelJS from "exceljs";
 import WebSocket from "ws";
 
 import { apiRequest } from "./lib/apiLanza.js";
+import { carregarEnvDoUsuario, ENV_API } from "./lib/carregarEnvUsuario.js";
 import { compactPlaca } from "../src/lib/placa.js";
 
 import {
@@ -1070,6 +1071,7 @@ function montarResumoWhatsApp(frota?: FrotaFonte, porPlaca?: Map<string, Consult
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
+  carregarEnvDoUsuario([...ENV_API]);
   if (args.includes("--self-test")) {
     selfTest();
     return;
