@@ -127,5 +127,26 @@ export async function ocrDocumentoImagemDigitos(buffer: Buffer): Promise<string>
   }
 }
 
+/**
+ * Segunda passagem em modo de texto esparso: na CNH-e, a segmentação automática às vezes junta a
+ * foto com a coluna de campos e perde nome, datas e CPF; o modo esparso lê cada campo isolado.
+ */
+export async function ocrDocumentoImagemEsparso(buffer: Buffer): Promise<string> {
+  try {
+    const prep = await prepararImagemOcr(buffer);
+    if (!prep) return "";
+    const worker = await workerPor();
+    const { PSM } = await loadTesseract();
+    await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT, user_defined_dpi: "300" });
+    try {
+      return await recognizeComTimeout(worker, prep);
+    } finally {
+      await worker.setParameters({ tessedit_pageseg_mode: PSM.AUTO, user_defined_dpi: "300" });
+    }
+  } catch {
+    return "";
+  }
+}
+
 /** @deprecated use ocrDocumentoImagem */
 export const ocrCnhImagem = ocrDocumentoImagem;

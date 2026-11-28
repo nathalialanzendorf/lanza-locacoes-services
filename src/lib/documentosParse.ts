@@ -9,7 +9,11 @@ import {
   escolherMaiorImagemEmbutida,
   extrairImagensEmbutidasPdf,
 } from "./cnhPdfImagem.js";
-import { ocrDocumentoImagem, ocrDocumentoImagemDigitos } from "./documentoOcr.js";
+import {
+  ocrDocumentoImagem,
+  ocrDocumentoImagemDigitos,
+  ocrDocumentoImagemEsparso,
+} from "./documentoOcr.js";
 import { compactPlaca, formatPlacaHyphen } from "./placa.js";
 
 export type DocTipoUpload = "cnh" | "comprovante-residencia" | "crlv";
@@ -71,6 +75,29 @@ function cpfValido(cpf: string): boolean {
   return dv1 === Number(d[9]) && dv2 === Number(d[10]);
 }
 
+/**
+ * Dígitos verificadores do número de registro da CNH. Quando o primeiro dá 10, ele vira 0 e o
+ * segundo tem desconto de 2, aplicado antes de zerar o 10 (ex.: resto 10 vira 8).
+ */
+function registroCnhValido(registro: string): boolean {
+  const d = cpfDigits(registro);
+  if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;
+  let soma = 0;
+  for (let i = 0; i < 9; i++) soma += Number(d[i]) * (9 - i);
+  let dv1 = soma % 11;
+  let desconto = 0;
+  if (dv1 >= 10) {
+    dv1 = 0;
+    desconto = 2;
+  }
+  soma = 0;
+  for (let i = 0; i < 9; i++) soma += Number(d[i]) * (i + 1);
+  let dv2 = (soma % 11) - desconto;
+  if (dv2 < 0) dv2 += 11;
+  if (dv2 >= 10) dv2 = 0;
+  return dv1 === Number(d[9]) && dv2 === Number(d[10]);
+}
+
 function cpfFormatado(cpf: string): string {
   const d = cpfDigits(cpf);
   return d.length === 11
@@ -127,6 +154,23 @@ function cnhParseOk(parsed: CnhParseResult): boolean {
   if (parsed.nome && !isNomeCnhValido(parsed.nome)) return false;
   return Boolean(parsed.cpf || parsed.cnh?.numeroRegistro);
 }
+
+function pontuarCnh(parsed: CnhParseResult): number {
+  const c = parsed.cnh ?? {};
+  return [
+    parsed.nome && isNomeCnhValido(parsed.nome),
+    parsed.cpf,
+    parsed.dataNascimento,
+    parsed.rg,
+    c.numeroRegistro,
+    c.dataEmissao,
+    c.validade,
+    c.primeiraHabilitacao,
+    c.categoria,
+  ].filter(Boolean).length;
+}
+
+const CNH_CAMPOS_TOTAL = 9;
 
 function isNomeCnhValido(nome: string): boolean {
   const t = nome.trim();
@@ -437,6 +481,8 @@ type ExtrairOcrOpts = {
   avisoOcrOk: string;
   avisoSemImagem: string;
   parseOk: (text: string) => boolean;
+  /** Repete o OCR da imagem principal em modo esparso quando a leitura fica abaixo de `completo`. */
+  segundaPassagemEsparsa?: { pontuar: (text: string) => number; completo: number };
 };
 
 async function extrairTextoComOcr(
@@ -451,14 +497,27 @@ async function extrairTextoComOcr(
     bufferImagem: Buffer,
     msg: string,
     avisarSemTexto = true,
+    imagemPrincipal = false,
   ): Promise<{ text: string; viaOcr: boolean }> {
     try {
       let text = await ocrDocumentoImagem(bufferImagem);
+      let digitos: string | null = null;
       if (!extrairOnzeDigitos(text).length) {
-        const digitos = await ocrDocumentoImagemDigitos(bufferImagem);
+        digitos = await ocrDocumentoImagemDigitos(bufferImagem);
         if (digitos.trim()) {
           text = text.trim() ? `${text}\n${digitos}` : digitos;
         }
+      }
+      // O modo esparso lê nome, datas e RG, mas costuma quebrar o CPF em duas linhas; a passagem
+      // só de dígitos completa CPF e registro.
+      const esparsa = opts.segundaPassagemEsparsa;
+      if (imagemPrincipal && esparsa && text.trim() && esparsa.pontuar(text) < esparsa.completo) {
+        let candidato = await ocrDocumentoImagemEsparso(bufferImagem);
+        if (candidato && esparsa.pontuar(candidato) < esparsa.completo) {
+          digitos ??= await ocrDocumentoImagemDigitos(bufferImagem);
+          if (digitos.trim()) candidato = `${candidato}\n${digitos}`;
+        }
+        if (candidato && esparsa.pontuar(candidato) > esparsa.pontuar(text)) text = candidato;
       }
       if (!text.trim()) {
         const semTexto = `OCR não reconheceu texto na imagem do ${opts.docLabel}.`;
@@ -474,7 +533,7 @@ async function extrairTextoComOcr(
   }
 
   if (isImagemExt(ext)) {
-    const r = await ocr(buffer, `Dados lidos por OCR a partir da imagem do ${opts.docLabel}.`);
+    const r = await ocr(buffer, `Dados lidos por OCR a partir da imagem do ${opts.docLabel}.`, true, true);
     return { text: r.text, avisos, viaOcr: r.viaOcr };
   }
 
@@ -504,8 +563,8 @@ async function extrairTextoComOcr(
   const pdfTemTexto = pdf.text.length >= 30;
   let melhor = "";
   let melhorOk = false;
-  for (const imagem of imagens) {
-    const r = await ocr(imagem, opts.avisoOcrOk, !pdfTemTexto);
+  for (const [indice, imagem] of imagens.entries()) {
+    const r = await ocr(imagem, opts.avisoOcrOk, !pdfTemTexto, indice === 0);
     if (r.text.length > melhor.length) melhor = r.text;
     if (r.text && opts.parseOk(r.text)) {
       melhor = r.text;
@@ -529,6 +588,10 @@ export async function extrairTextoCnh(
     avisoSemImagem:
       "Nenhuma imagem encontrada no PDF (pode ser JBIG2/PNG). Envie foto da CNH ou preencha manualmente.",
     parseOk: (text) => cnhParseOk(parseCnhText(text)),
+    segundaPassagemEsparsa: {
+      pontuar: (text) => pontuarCnh(parseCnhText(text)),
+      completo: CNH_CAMPOS_TOTAL,
+    },
   });
 }
 
@@ -685,6 +748,19 @@ export function parseCnhText(text: string): CnhParseResult {
         out.cnh!.numeroRegistro = seq;
         break;
       }
+    }
+  }
+
+  // O OCR pode pegar o número impresso na vertical da CNH-e ou trocar um dígito: só fica registro
+  // com dígito verificador válido.
+  if (out.cnh!.numeroRegistro && !registroCnhValido(out.cnh!.numeroRegistro)) {
+    const cpfDig = out.cpf ? cpfDigits(out.cpf) : null;
+    const valido = extrairOnzeDigitos(text).find((seq) => seq !== cpfDig && registroCnhValido(seq));
+    if (valido) {
+      out.cnh!.numeroRegistro = valido;
+    } else {
+      delete out.cnh!.numeroRegistro;
+      if (out.cpf) avisos.push("Número de registro da CNH não confere — confira e preencha manualmente.");
     }
   }
 
@@ -1065,6 +1141,28 @@ export function parseComprovanteText(text: string): ComprovanteParseResult {
 
   // Faturas (ex.: NF3e de energia) em que o rótulo vem colado DEPOIS do valor no texto do PDF:
   // "FULANO DE TALNOME:" e "88708-040CEP:TUBARAO SCCIDADE:".
+  // Boleto: o nome do pagador aparece logo acima do endereço ("R. ..."), e a cidade e a UF vêm
+  // na linha seguinte, com a UF colada no fim ("MORRO DA FUMAÇASC").
+  const idxRua = lines.findIndex((l) =>
+    /^(?:R\.|RUA|AV\.?|AVENIDA|TRAV(?:ESSA)?\.?|ALAMEDA|ESTRADA|RODOVIA)\s/i.test(l.trim()),
+  );
+  if (idxRua > 0 && !out.titular) {
+    const nomeAcima = lines[idxRua - 1]!.trim();
+    if (/^[A-ZÀ-Ú][A-ZÀ-Ú\s'.-]{4,60}$/.test(nomeAcima) && !isComprovanteNoiseValue(nomeAcima)) {
+      out.titular = nomeAcima;
+    }
+  }
+  if (idxRua >= 0) {
+    for (const l of lines.slice(idxRua + 1, idxRua + 4)) {
+      const cu = l.trim().match(/^[\d\s-]*([A-ZÀ-Ú][A-ZÀ-Ú\s]{2,40}?)([A-Z]{2})$/);
+      if (cu && UF_SIGLAS.has(cu[2]!)) {
+        if (!out.endereco!.cidade) out.endereco!.cidade = limparCidadeNome(cu[1]!.trim());
+        if (!out.endereco!.uf) out.endereco!.uf = cu[2]!;
+        break;
+      }
+    }
+  }
+
   if (!out.titular) {
     for (const l of lines) {
       const nm = l.match(/^(.{5,60}?)\s*NOME:\s*$/);

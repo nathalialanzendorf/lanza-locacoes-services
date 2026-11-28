@@ -19,6 +19,16 @@ describe("leitura da CNH", () => {
     assert.deepStrictEqual(r.avisos, [], "PDF com texto não deve gerar avisos");
   });
 
+  it("registro com dígito verificador inválido não é preenchido", async () => {
+    const linhas = CNH.linhas.map((l) => l.replace("04283957647", "04283957610"));
+    const r = await lerDocumento("cnh", "cnh.pdf", gerarPdfTexto(linhas));
+
+    const cnhEsperada: Partial<typeof CNH.esperado.cnh> = { ...CNH.esperado.cnh };
+    delete cnhEsperada.numeroRegistro;
+    assert.deepStrictEqual(semAvisos(r.campos), { ...CNH.esperado, cnh: cnhEsperada });
+    assert.ok(r.avisos.some((a) => /registro da CNH não confere/.test(a)), "deve avisar que o registro não confere");
+  });
+
   it("JPEG: lê todos os campos por OCR", { timeout: TIMEOUT_OCR_MS }, async () => {
     const r = await lerDocumento("cnh", "cnh.jpg", await gerarJpegTexto(CNH.linhas));
 

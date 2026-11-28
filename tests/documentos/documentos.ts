@@ -12,7 +12,7 @@ export const CNH = {
     "CPF: 529.982.247-25",
     "Data de nascimento: 15/05/1985",
     "Doc. identidade: 4123456 SSP/SC",
-    "Nº Registro: 04283957610",
+    "Nº Registro: 04283957647",
     "Categoria: B",
     "1ª Habilitação: 12/03/2008",
     "Data de emissão: 10/01/2024",
@@ -27,7 +27,7 @@ export const CNH = {
     dataNascimento: "15/05/1985",
     rg: "4123456 SSP/SC",
     cnh: {
-      numeroRegistro: "04283957610",
+      numeroRegistro: "04283957647",
       categoria: "B",
       primeiraHabilitacao: "12/03/2008",
       dataEmissao: "10/01/2024",
