@@ -134,7 +134,7 @@ export function getVercelPostgresPool(): pg.Pool | null {
 
 /** Garante pool OIDC na Vercel antes de qualquer query (leitura ou gravação). */
 export function ensureVercelPgPool(): void {
-  if (!process.env.VERCEL || getDbBackend() === "file") return;
+  if (!process.env.VERCEL || getDbBackend() !== "postgres") return;
   if (vercelPoolOverride) return;
   if (vercelPoolInitError) return;
   try {

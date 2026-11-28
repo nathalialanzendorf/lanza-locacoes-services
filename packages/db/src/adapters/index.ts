@@ -2,43 +2,26 @@ import path from "node:path";
 
 import { resolveAwsRoleArn, resolvePgHost } from "../config.js";
 import type { DbBackend, JsonDocumentAdapter } from "./types.js";
-import { FileJsonDocumentAdapter } from "./file.js";
 import { PostgresJsonDocumentAdapter } from "./postgres.js";
-import { DualJsonDocumentAdapter } from "./dual.js";
 import { UnconfiguredJsonDocumentAdapter } from "./unconfigured.js";
 
 let cachedBackend: DbBackend | null = null;
 let cachedAdapter: JsonDocumentAdapter | null = null;
 
-function env(name: string): string | undefined {
-  const v = process.env[name];
-  return v != null && v.trim() !== "" ? v.trim().toLowerCase() : undefined;
-}
-
 function postgresConfigured(): boolean {
   const hasHost = Boolean(resolvePgHost());
-  const hasAuth = Boolean(
-    env("PGPASSWORD") ??
-      process.env.PGPASSWORD?.trim() ??
-      resolveAwsRoleArn(),
-  );
+  const hasAuth = Boolean(process.env.PGPASSWORD?.trim() || resolveAwsRoleArn());
   return hasHost && hasAuth;
 }
 
 function resolveDbBackend(): DbBackend {
-  const raw = env("LANZA_DB_BACKEND");
-  if (raw === "file") return "file";
-  if (raw === "postgres" || raw === "dual") {
-    return postgresConfigured() ? raw : "file";
-  }
-  if (postgresConfigured()) return "postgres";
-  return "file";
+  return postgresConfigured() ? "postgres" : "none";
 }
 
-/** Backend ativo: `postgres`, `dual` ou `file` (sem Postgres configurado ou pedido explícito). */
+/** `postgres`, ou `none` quando PGHOST/autenticação faltam (leituras e gravações falham). */
 export function getDbBackend(): DbBackend {
   // Vercel/Lambda: não cachear — env pode mudar entre deploys e instâncias quentes
-  // podem ter resolvido "file" antes das variáveis Postgres estarem activas.
+  // podem ter resolvido "none" antes das variáveis Postgres estarem activas.
   if (process.env.VERCEL) return resolveDbBackend();
   if (cachedBackend) return cachedBackend;
   cachedBackend = resolveDbBackend();
@@ -46,16 +29,7 @@ export function getDbBackend(): DbBackend {
 }
 
 export function createJsonDocumentAdapter(backend: DbBackend = getDbBackend()): JsonDocumentAdapter {
-  switch (backend) {
-    case "postgres":
-      return new PostgresJsonDocumentAdapter();
-    case "dual":
-      return new DualJsonDocumentAdapter();
-    default:
-      return env("LANZA_DB_BACKEND") === "file"
-        ? new FileJsonDocumentAdapter()
-        : new UnconfiguredJsonDocumentAdapter();
-  }
+  return backend === "postgres" ? new PostgresJsonDocumentAdapter() : new UnconfiguredJsonDocumentAdapter();
 }
 
 export function getJsonDocumentAdapter(): JsonDocumentAdapter {
@@ -78,7 +52,5 @@ export function resetJsonDocumentAdapterCache(): void {
 }
 
 export type { DbBackend, JsonDocumentAdapter, SaveJsonDocumentOptions } from "./types.js";
-export { FileJsonDocumentAdapter } from "./file.js";
 export { PostgresJsonDocumentAdapter } from "./postgres.js";
-export { DualJsonDocumentAdapter } from "./dual.js";
 export { PostgresNaoConfiguradoError, UnconfiguredJsonDocumentAdapter } from "./unconfigured.js";

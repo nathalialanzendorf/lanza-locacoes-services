@@ -115,8 +115,8 @@ enquanto outro corre:
 Os dados (veículos, clientes, parceiros, vínculos, contratos, locações, infrações, despesas, análises) ficam **só no PostgreSQL**, nas tabelas `lanza.*`. A pasta `database/` e os ficheiros `database/*.json` **não existem mais** — não ler, criar nem restaurar.
 
 - **Gravar sempre pelas camadas existentes:** API Lanza (`scripts/lib/apiLanza.ts`), libs `src/lib/*Db.ts` (`load*DbAsync`, `save*Db`, `editar*Async`, `gravar*Async`) ou CLIs (`gravar-despesa`, `cadastro-*`, syncs). Nunca escrever SQL à mão para dados de negócio.
-- **Backend:** `LANZA_DB_BACKEND=postgres` com `PGHOST`/`DATABASE_URL` + auth (`PGPASSWORD` local ou OIDC na Vercel), definido por `scripts/set-postgres-user-env.ps1`. **Local:** `PGPASSWORD` via `set-postgres-user-env.ps1 -PromptPassword` — `AWS_ROLE_ARN` (Vercel OIDC) não funciona fora da Vercel. Não usar o modo `dual` (gravaria ficheiros JSON de novo).
-- **Scripts que só falam com a API** (ex.: `consultarEstacionamento.ts`, `consultarPedagio.ts`) definem `LANZA_DB_BACKEND=file` só para não abrir conexão Postgres; a leitura e a gravação passam pela API.
+- **Conexão:** `PGHOST`/`DATABASE_URL` + auth (`PGPASSWORD` local ou OIDC na Vercel), definido por `scripts/set-postgres-user-env.ps1`. **Local:** `PGPASSWORD` via `set-postgres-user-env.ps1 -PromptPassword` — `AWS_ROLE_ARN` (Vercel OIDC) não funciona fora da Vercel. Não há `LANZA_DB_BACKEND`: o backend é sempre Postgres.
+- **Sem Postgres configurado**, leituras e gravações das libs `*Db` param com erro (`PostgresNaoConfiguradoError`).
 - **Rotas HTTP / jobs async:** preferir as variantes `*Async` das libs `*Db`.
 - **Git push ≠ dados:** commit/push só actualiza o código; produção (API Vercel) lê do Postgres.
 

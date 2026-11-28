@@ -26,7 +26,6 @@ function loadEnvLocal(): void {
 
 async function main(): Promise<void> {
   loadEnvLocal();
-  process.env.LANZA_DB_BACKEND = "postgres";
 
   if (!process.env.PGPASSWORD?.trim()) {
     throw new Error("Defina PGPASSWORD com o token IAM RDS.");

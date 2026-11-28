@@ -1,10 +1,8 @@
-export type DbBackend = "file" | "postgres" | "dual";
+export type DbBackend = "postgres" | "none";
 
 export type SaveJsonDocumentOptions = {
   description?: string;
-  /** Garante que o diretório do ficheiro existe antes de gravar (backend file/dual). */
   mkdir?: boolean;
-  /** Adiciona newline final ao JSON gravado em disco. */
   trailingNewline?: boolean;
 };
 

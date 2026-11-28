@@ -34,7 +34,6 @@ const id = "4bc471a9-56a1-44e6-b822-609f432ff968";
 async function main(): Promise<void> {
   loadEnvLocal();
   delete process.env.PGPASSWORD;
-  process.env.LANZA_DB_BACKEND = "postgres";
 
   if (!process.env.VERCEL_OIDC_TOKEN?.trim() && !process.env.PGHOST?.trim()) {
     throw new Error("Configure VERCEL_OIDC_TOKEN ou PGHOST em .env.local");

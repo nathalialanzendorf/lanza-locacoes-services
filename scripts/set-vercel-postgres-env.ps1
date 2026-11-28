@@ -7,8 +7,6 @@
 #   $env:VERCEL_TOKEN = "..."; .\scripts\set-vercel-postgres-env.ps1
 
 param(
-  [ValidateSet("postgres", "dual", "file")]
-  [string]$Backend = "postgres",
   [string]$ProjectName = "lanza-locacoes-services",
   [string]$TeamId = "team_TxQccO1Nw52O2cCmyP35wtp",
   [switch]$DryRun,
@@ -21,7 +19,6 @@ Set-Location $repoRoot
 
 $nodeArgs = @(
   "scripts/set-vercel-postgres-env.mjs",
-  "--backend=$Backend",
   "--project=$ProjectName",
   "--team=$TeamId"
 )

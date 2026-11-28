@@ -2,7 +2,6 @@ export { queryResumoCountsFromSql, type ResumoCounts } from "./resumoCounts.js";
 export {
   useRelationalStore,
   assertRelationalStore,
-  skipJsonStoresWrite,
   warmupPgPool,
 } from "./relationalConfig.js";
 export {

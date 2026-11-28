@@ -18,8 +18,6 @@ const input = {
 };
 
 async function main(): Promise<void> {
-  process.env.LANZA_DB_BACKEND = "postgres";
-  process.env.LANZA_DB_RELATIONAL = "1";
   delete process.env.AWS_ROLE_ARN;
 
   const t0 = Date.now();

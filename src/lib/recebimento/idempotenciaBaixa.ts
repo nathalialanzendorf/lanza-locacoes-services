@@ -1,11 +1,7 @@
 /**
  * Idempotência de baixa de recebimento — evita regravar PIX já quitado.
  */
-import {
-  loadClienteDespesasDb,
-  type ClienteDespesaRegistro,
-} from "../clienteDespesasDb.js";
-import { getDbBackend } from "@lanza/db";
+import type { ClienteDespesaRegistro } from "../clienteDespesasDb.js";
 import { stripAtrasadoSemanal } from "../pagamentoSemanal.js";
 
 export type IdempotenciaStatus =
@@ -64,9 +60,7 @@ function resumoRegistro(d: ClienteDespesaRegistro): IdempotenciaBaixa["registroE
 function listarDespesasIdempotencia(
   despesas?: ClienteDespesaRegistro[],
 ): ClienteDespesaRegistro[] {
-  if (despesas) return despesas;
-  if (getDbBackend() !== "file") return [];
-  return loadClienteDespesasDb().clienteDespesas;
+  return despesas ?? [];
 }
 
 /** PIX / pagamento já lançado como quitado para este motorista. */

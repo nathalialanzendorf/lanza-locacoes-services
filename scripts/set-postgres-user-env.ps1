@@ -26,8 +26,6 @@ param(
   [string]$PgSslMode = "require",
   [string]$PgUser = "postgres",
   [string]$Password = "",
-  [ValidateSet("postgres", "dual", "file")]
-  [string]$Backend = "postgres",
   [switch]$PromptPassword,
   [switch]$UseIam
 )
@@ -70,8 +68,10 @@ Set-UserEnv "PGHOST" $PgHost.Trim()
 Set-UserEnv "PGPORT" $PgPort.Trim()
 Set-UserEnv "PGSSLMODE" $PgSslMode.Trim()
 Set-UserEnv "PGUSER" $PgUser.Trim()
-Set-UserEnv "LANZA_DB_BACKEND" $Backend.Trim()
-Set-UserEnv "LANZA_DB_RELATIONAL" "1"
+foreach ($obsoleta in @("LANZA_DB_BACKEND", "LANZA_DB_RELATIONAL", "LANZA_DB_READ_LEGACY")) {
+  [Environment]::SetEnvironmentVariable($obsoleta, $null, "User")
+  Remove-Item "Env:$obsoleta" -ErrorAction SilentlyContinue
+}
 
 if ($Password.Trim()) {
   if ($Password -match "X-Amz-Algorithm|Action=connect") {
@@ -108,6 +108,5 @@ $authMode = if ($Password.Trim()) {
 Write-Host ""
 Write-Host "OK: variaveis PostgreSQL gravadas (utilizador + sessao atual)."
 Write-Host "    Autenticacao: $authMode"
-Write-Host "    Backend:      LANZA_DB_BACKEND=$Backend"
 Write-Host ""
 Write-Host "Testar: npm run lanza -- postgres check"

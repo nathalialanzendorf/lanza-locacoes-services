@@ -95,7 +95,7 @@ function loadParceirosDb(): ParceirosDb {
 }
 
 function usePostgresStore(): boolean {
-  return getDbBackend() !== "file";
+  return getDbBackend() === "postgres";
 }
 
 async function loadParceirosDbAsync(): Promise<ParceirosDb> {

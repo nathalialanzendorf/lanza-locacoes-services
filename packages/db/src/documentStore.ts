@@ -8,7 +8,7 @@ import { awaitSync } from "./util/awaitSync.js";
 
 /** Backend relacional (Postgres) — leituras/gravações síncronas espelham loadAsync/saveAsync. */
 function useRelationalAdapter(): boolean {
-  return getDbBackend() !== "file";
+  return getDbBackend() === "postgres";
 }
 
 /** Vercel/serverless: Atomics.wait + I/O async = deadlock do event loop. */
@@ -46,16 +46,12 @@ export function loadJsonDocument<T>(filePath: string): T {
   return getJsonDocumentAdapter().load<T>(storeName, filePath);
 }
 
-/** Leitura assíncrona para rotas HTTP — usa Postgres quando backend ≠ file. */
+/** Leitura assíncrona para rotas HTTP. */
 export async function loadJsonDocumentForApi<T>(
   filePath: string,
   whenMissing: T,
 ): Promise<T> {
   const storeName = storeNameFromPath(filePath);
-  if (getDbBackend() === "file") {
-    if (!jsonDocumentExists(filePath)) return whenMissing;
-    return loadJsonDocument<T>(filePath);
-  }
   const data = await getJsonDocumentAdapter().loadAsync<T>(storeName, filePath);
   return data ?? whenMissing;
 }

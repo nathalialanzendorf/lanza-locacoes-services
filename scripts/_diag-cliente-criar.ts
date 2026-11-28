@@ -7,7 +7,6 @@ import { randomUUID } from "node:crypto";
 import { closePgPool, pgQuery, upsertClienteToSql } from "@lanza/db";
 
 async function main(): Promise<void> {
-  process.env.LANZA_DB_BACKEND = "postgres";
 
   console.log("1) ping…");
   const t0 = Date.now();

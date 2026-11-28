@@ -92,8 +92,6 @@ function capturarSessaoComLogin(): boolean {
 }
 
 async function main(): Promise<void> {
-  // Este script não usa Postgres: a leitura da frota e a gravação passam pela API.
-  process.env.LANZA_DB_BACKEND = "file";
   carregarEnvDoUsuario([...ENV_API, "PEDAGIO_DIGITAL_LOGIN", "PEDAGIO_DIGITAL_SENHA"]);
 
   const placaArg = valorDe("--placa");

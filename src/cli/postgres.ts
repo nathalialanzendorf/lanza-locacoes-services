@@ -28,7 +28,6 @@ Variáveis (persistentes do utilizador — ver .\\scripts\\set-postgres-user-env
   PGPASSWORD                  (recomendado local — senha RDS)
   AWS_REGION, AWS_ROLE_ARN      (IAM na Vercel; localmente use PGPASSWORD)
   DATABASE_URL                (alternativa única às PG*)
-  LANZA_DB_BACKEND            postgres — backend dos *Db.ts
 
 Autenticação local:
   AWS_ROLE_ARN (Vercel OIDC) só funciona na Vercel.

@@ -10,9 +10,7 @@ function env(name) {
 }
 
 function vercelPostgresDefaultsEnabled() {
-  if (!process.env.VERCEL) return false;
-  const backend = process.env.LANZA_DB_BACKEND?.trim().toLowerCase();
-  return backend !== "file";
+  return Boolean(process.env.VERCEL);
 }
 
 function resolveAwsRoleArn() {
@@ -49,13 +47,7 @@ function postgresConfigured() {
 }
 
 export function resolveDbBackend() {
-  const raw = env("LANZA_DB_BACKEND");
-  if (raw === "file") return "file";
-  if (raw === "postgres" || raw === "dual") {
-    return postgresConfigured() ? raw : "file";
-  }
-  if (postgresConfigured()) return "postgres";
-  return "file";
+  return postgresConfigured() ? "postgres" : "none";
 }
 
 export function postgresEnvConfigured() {

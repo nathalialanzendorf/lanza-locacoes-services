@@ -173,7 +173,7 @@ export function logStartup(port: number, host: string): void {
   const db = getDbBackend();
   console.log(`[@lanza/api] v${API_VERSION} em http://${host}:${port}`);
   console.log(`[@lanza/api] ${auth}`);
-  console.log(`[@lanza/api] database: LANZA_DB_BACKEND=${db}`);
+  console.log(`[@lanza/api] database: ${db}`);
   console.log(
     `[@lanza/api] docs: http://${host}:${port}/api/docs | spec: /api/openapi.json`,
   );

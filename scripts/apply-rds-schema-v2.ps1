@@ -24,8 +24,6 @@ if (-not $env:PGPASSWORD) {
   exit 1
 }
 
-$env:LANZA_DB_BACKEND = "postgres"
-$env:LANZA_DB_RELATIONAL = "1"
 
 Write-Host "Aplicando schema..." -ForegroundColor Cyan
 npx tsx scripts/run-schema-only.ts

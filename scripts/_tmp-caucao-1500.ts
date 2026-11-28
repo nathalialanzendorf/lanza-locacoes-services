@@ -23,7 +23,6 @@ function loadEnvLocal(): void {
 
 async function main(): Promise<void> {
   loadEnvLocal();
-  process.env.LANZA_DB_BACKEND = "postgres";
   delete process.env.AWS_ROLE_ARN;
   delete process.env.VERCEL_OIDC_TOKEN;
   if (!process.env.PGPASSWORD?.trim()) throw new Error("PGPASSWORD ausente.");

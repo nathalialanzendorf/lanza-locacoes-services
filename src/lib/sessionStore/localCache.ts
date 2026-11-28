@@ -40,7 +40,7 @@ export function readSessionFile<T>(filePath: string): T | null {
 export function assertPersistedOnVercel(sqlOk: boolean, portalLabel: string): void {
   if (process.env.VERCEL && !sqlOk) {
     throw new Error(
-      `${portalLabel}: PostgreSQL indisponível na Vercel — confirme LANZA_DB_BACKEND=postgres e a migration portal_sessions.`,
+      `${portalLabel}: PostgreSQL indisponível na Vercel — confirme PGHOST/AWS_ROLE_ARN e a migration portal_sessions.`,
     );
   }
 }

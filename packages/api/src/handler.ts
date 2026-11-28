@@ -12,7 +12,7 @@ import { json } from "./http.js";
 import { obterStatusLite } from "./services/statusLite.js";
 
 async function bootstrapPostgres(): Promise<void> {
-  if (!process.env.VERCEL || getDbBackend() === "file") return;
+  if (!process.env.VERCEL || getDbBackend() !== "postgres") return;
   if (process.env.LANZA_RUN_MIGRATION !== "1") return;
   try {
     await runSchemaMigration(false);

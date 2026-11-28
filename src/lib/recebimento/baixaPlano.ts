@@ -6,11 +6,10 @@ import {
   despesaAtribuidaACliente,
   isClienteDespesaEmAberto,
   isLocacaoSemanalEmAberto,
-  loadClienteDespesasDb,
   type ClienteDespesaPatch,
   type ClienteDespesaRegistro,
 } from "../clienteDespesasDb.js";
-import { loadClientesDb, normNomeKey, type ClienteRegistro } from "../clientesDb.js";
+import { normNomeKey, type ClienteRegistro } from "../clientesDb.js";
 import {
   loadCobrancasDbContextAsync,
   loadBaixaPlanoDbContextAsync,
@@ -19,10 +18,10 @@ import {
   type CobrancasDbContext,
   type CobrancasScopedContextInput,
 } from "../cobrancasDbContext.js";
-import { logFlowStep, resetSqlSeq, getDbBackend } from "@lanza/db";
+import { logFlowStep, resetSqlSeq } from "@lanza/db";
 import { isEntityUuid } from "../filtroListagem.js";
 import { compararDataBrAsc } from "../contratoExtrair.js";
-import { loadContratosDb, contratoMaisRecentePar } from "../contratosDb.js";
+import { contratoMaisRecentePar } from "../contratosDb.js";
 import {
   dataBrComHora,
   dataVencimentoSemanalBr,
@@ -37,7 +36,6 @@ import {
 import { compactPlaca, formatPlacaHyphen, placasIguais } from "../placa.js";
 import {
   findVeiculoInDb,
-  loadVeiculosDb,
   type VeiculoRegistro,
 } from "../veiculosDb.js";
 import {
@@ -114,27 +112,19 @@ function exigeCtxBaixa(campo: string): never {
 }
 
 function clientesList(): ClienteRegistro[] {
-  if (_baixaPlanoCtx) return _baixaPlanoCtx.clientes;
-  if (getDbBackend() !== "file") exigeCtxBaixa("clientes");
-  return loadClientesDb().clientes;
+  return _baixaPlanoCtx?.clientes ?? exigeCtxBaixa("clientes");
 }
 
 function veiculosList(): VeiculoDb[] {
-  if (_baixaPlanoCtx) return _baixaPlanoCtx.veiculos;
-  if (getDbBackend() !== "file") exigeCtxBaixa("veiculos");
-  return loadVeiculosDb().veiculos;
+  return _baixaPlanoCtx?.veiculos ?? exigeCtxBaixa("veiculos");
 }
 
 function contratosList() {
-  if (_baixaPlanoCtx) return _baixaPlanoCtx.contratos;
-  if (getDbBackend() !== "file") exigeCtxBaixa("contratos");
-  return loadContratosDb().contratos;
+  return _baixaPlanoCtx?.contratos ?? exigeCtxBaixa("contratos");
 }
 
 function clienteDespesasList(): ClienteDespesaRegistro[] {
-  if (_baixaPlanoCtx) return _baixaPlanoCtx.clienteDespesas;
-  if (getDbBackend() !== "file") exigeCtxBaixa("clienteDespesas");
-  return loadClienteDespesasDb().clienteDespesas;
+  return _baixaPlanoCtx?.clienteDespesas ?? exigeCtxBaixa("clienteDespesas");
 }
 
 function atribuicaoDespesaCtx() {

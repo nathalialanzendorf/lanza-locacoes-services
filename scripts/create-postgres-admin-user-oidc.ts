@@ -26,7 +26,6 @@ function loadVercelOidcToken(): void {
 
 delete process.env.PGPASSWORD;
 loadVercelOidcToken();
-process.env.LANZA_DB_BACKEND = "postgres";
 
 setVercelPostgresPool(createVercelPostgresPool());
 

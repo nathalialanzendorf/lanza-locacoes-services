@@ -45,7 +45,6 @@ async function applyMigration(file: string, checkColumn: string): Promise<void> 
 
 async function main(): Promise<void> {
   loadEnvLocal();
-  process.env.LANZA_DB_BACKEND = "postgres";
 
   if (!process.env.PGHOST?.trim()) {
     throw new Error("PGHOST não configurado. Execute .\\scripts\\set-postgres-user-env.ps1");

@@ -17,34 +17,25 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
 const printOnly = args.includes("--print-only");
 const dryRun = args.includes("--dry-run");
-const backendArg = args.find((a) => a.startsWith("--backend="));
-const backend = backendArg?.split("=")[1] ?? "postgres";
 const projectName =
   args.find((a) => a.startsWith("--project="))?.split("=")[1] ?? "lanza-locacoes-services";
 const teamId =
   args.find((a) => a.startsWith("--team="))?.split("=")[1] ?? "team_TxQccO1Nw52O2cCmyP35wtp";
 
 const vars = {
-  LANZA_DB_BACKEND: backend,
-  LANZA_DB_RELATIONAL: "1",
   LANZA_WEB_URL: "https://lanzalocacoes.vercel.app",
   LANZA_API_PUBLIC_URL: "https://api.lanzalocacoes.vercel.app",
+  PGHOST: "aws-pg-lanza-locacoes.cluster-c856s8wi6jzs.us-east-1.rds.amazonaws.com",
+  PGPORT: "5432",
+  PGDATABASE: "postgres",
+  PGUSER: "postgres",
+  PGSSLMODE: "require",
+  AWS_REGION: "us-east-1",
+  AWS_ACCOUNT_ID: "154601375525",
+  AWS_RESOURCE_ARN: "arn:aws:rds:us-east-1:154601375525:cluster:aws-pg-lanza-locacoes",
+  AWS_RESOURCE_TYPE: "rds",
+  AWS_ROLE_ARN: "arn:aws:iam::154601375525:role/Vercel/access-pg-lanza-locacoes",
 };
-
-if (backend !== "file") {
-  Object.assign(vars, {
-    PGHOST: "aws-pg-lanza-locacoes.cluster-c856s8wi6jzs.us-east-1.rds.amazonaws.com",
-    PGPORT: "5432",
-    PGDATABASE: "postgres",
-    PGUSER: "postgres",
-    PGSSLMODE: "require",
-    AWS_REGION: "us-east-1",
-    AWS_ACCOUNT_ID: "154601375525",
-    AWS_RESOURCE_ARN: "arn:aws:rds:us-east-1:154601375525:cluster:aws-pg-lanza-locacoes",
-    AWS_RESOURCE_TYPE: "rds",
-    AWS_ROLE_ARN: "arn:aws:iam::154601375525:role/Vercel/access-pg-lanza-locacoes",
-  });
-}
 
 function loadEnvFile(filePath) {
   if (!fs.existsSync(filePath)) return;
@@ -117,7 +108,6 @@ async function upsertEnv(token, key, value, type = "plain") {
 
 console.log(`Projeto: ${projectName}`);
 console.log(`Team:    ${teamId}`);
-console.log(`Backend: LANZA_DB_BACKEND=${backend}`);
 console.log("");
 console.log("Variaveis:");
 for (const [k, v] of Object.entries(vars)) {

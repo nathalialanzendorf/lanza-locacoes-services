@@ -8,7 +8,6 @@
  *
  * Pré-requisitos:
  *   - PGHOST/PGPASSWORD (ou DATABASE_URL): .\scripts\set-postgres-user-env.ps1 -PromptPassword
- *   - LANZA_DB_BACKEND=postgres (definido automaticamente por este script)
  */
 import { randomUUID } from "node:crypto";
 
@@ -16,7 +15,6 @@ import { closePgPool, getPgConfig, migratePostgres, pgQuery } from "@lanza/db";
 
 import { hashPassword } from "../packages/api/src/services/auth.js";
 
-process.env.LANZA_DB_BACKEND = "postgres";
 
 const DEFAULT_EMAIL = "lanza.locacoes@gmail.com";
 const DEFAULT_PASSWORD = "LocaLanza";

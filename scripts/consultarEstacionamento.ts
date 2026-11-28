@@ -166,8 +166,6 @@ async function emitirMensagens(avisos: AvisoMensagem[], dryRun: boolean): Promis
 }
 
 async function main(): Promise<void> {
-  // Este script não usa Postgres: a leitura da frota e a gravação passam pela API.
-  process.env.LANZA_DB_BACKEND = "file";
   carregarEnvDoUsuario([...ENV_API, ...ENV_SIGAPAY]);
 
   const placaArg = valorDe("--placa");

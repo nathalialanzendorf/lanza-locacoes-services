@@ -49,7 +49,6 @@ if ($Token.Length -lt 50) {
 # Token IAM substitui PGPASSWORD apenas nesta sessao (nao grava no utilizador).
 Remove-Item env:PGPASSWORD -ErrorAction SilentlyContinue
 $env:PGPASSWORD = $Token
-$env:LANZA_DB_BACKEND = "postgres"
 
 Write-Host "Token IAM definido na sessao (nao persistido)." -ForegroundColor DarkGray
 $pgUserDisplay = if ($env:PGUSER) { $env:PGUSER } else { "postgres" }

@@ -29,7 +29,6 @@ Sync-UserEnvToProcess
 $repoRoot = Split-Path $PSScriptRoot -Parent
 Set-Location $repoRoot
 
-$env:LANZA_DB_BACKEND = "postgres"
 
 if (-not $env:PGHOST -and -not $env:DATABASE_URL) {
   Write-Host "PostgreSQL nao configurado nesta sessao." -ForegroundColor Yellow

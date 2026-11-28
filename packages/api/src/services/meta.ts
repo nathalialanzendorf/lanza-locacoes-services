@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { getDbBackend, pgQuery, loadJsonDocumentForApi } from "@lanza/db";
+import { getDbBackend, pgQuery } from "@lanza/db";
 import { API_VERSION } from "../config.js";
 import { buildOpenApiDocument } from "../openapi/index.js";
 import {
@@ -39,43 +39,13 @@ const STORE_UPDATED_AT_SQL: Record<string, string> = {
 };
 
 async function dbTimestampAsync(file: string): Promise<string | null> {
-  const p = path.join(REPO_ROOT, "database", file);
-  if (getDbBackend() !== "file") {
-    const sql = STORE_UPDATED_AT_SQL[file];
-    if (sql) {
-      try {
-        const r = await pgQuery<{ d: string | null }>(sql);
-        const d = r.rows[0]?.d;
-        if (d) return d;
-      } catch {
-        /* fallback abaixo */
-      }
-    }
-  }
+  const sql = STORE_UPDATED_AT_SQL[file];
+  if (!sql || getDbBackend() !== "postgres") return null;
   try {
-    const raw = await loadJsonDocumentForApi<{ atualizadoEm?: string }>(p, {});
-    if (raw.atualizadoEm) return raw.atualizadoEm;
+    const r = await pgQuery<{ d: string | null }>(sql);
+    return r.rows[0]?.d ?? null;
   } catch {
-    /* fallback abaixo */
-  }
-  if (fs.existsSync(p)) {
-    try {
-      return fs.statSync(p).mtime.toISOString();
-    } catch {
-      return null;
-    }
-  }
-  return null;
-}
-
-function dbTimestamp(file: string): string | null {
-  const p = path.join(REPO_ROOT, "database", file);
-  if (!fs.existsSync(p)) return null;
-  try {
-    const raw = JSON.parse(fs.readFileSync(p, "utf8")) as { atualizadoEm?: string };
-    return raw.atualizadoEm ?? fs.statSync(p).mtime.toISOString();
-  } catch {
-    return fs.statSync(p).mtime.toISOString();
+    return null;
   }
 }
 
@@ -111,18 +81,6 @@ function buildMeta(database: Record<string, string | null>) {
     database,
     ultimosSyncs: ultimosRelatoriosSync(),
   };
-}
-
-export function obterMeta() {
-  return buildMeta({
-    clientes: dbTimestamp("clientes.json"),
-    veiculos: dbTimestamp("veiculos.json"),
-    contratos: dbTimestamp("contratos.json"),
-    clienteDespesas: dbTimestamp("cliente-despesas.json"),
-    parceiroDespesas: dbTimestamp("parceiro-despesas.json"),
-    infracoes: dbTimestamp("infracoes.json"),
-    locacoes: dbTimestamp("locacoes.json"),
-  });
 }
 
 export async function obterMetaAsync() {

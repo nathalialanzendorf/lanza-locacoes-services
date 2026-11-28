@@ -10,7 +10,7 @@ export class PostgresNaoConfiguradoError extends Error {
   }
 }
 
-/** Sem Postgres e sem `LANZA_DB_BACKEND=file` explícito: falha em vez de devolver dados vazios. */
+/** Sem Postgres configurado: falha em vez de devolver dados vazios. */
 export class UnconfiguredJsonDocumentAdapter implements JsonDocumentAdapter {
   exists(storeName: string): boolean {
     throw new PostgresNaoConfiguradoError(storeName);

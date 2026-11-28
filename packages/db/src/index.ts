@@ -15,7 +15,7 @@ export {
 } from "./config.js";
 
 // Paths
-export { REPO_ROOT, DATABASE_DIR, SQL_DIR, INITIAL_SCHEMA_SQL } from "./paths.js";
+export { REPO_ROOT, SQL_DIR, INITIAL_SCHEMA_SQL } from "./paths.js";
 
 // Auth
 export { getRdsIamAuthToken, PgAuthError, resolvePgPassword } from "./auth/iam.js";
@@ -56,7 +56,6 @@ export {
   type ResumoCounts,
   useRelationalStore,
   assertRelationalStore,
-  skipJsonStoresWrite,
   warmupPgPool,
   loadParceirosFromSql,
   loadVinculosFromSql,

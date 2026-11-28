@@ -26,7 +26,6 @@ function loadEnvLocal(): void {
 
 async function main(): Promise<void> {
   loadEnvLocal();
-  process.env.LANZA_DB_BACKEND = "postgres";
 
   const pool = getDefaultPostgresPool();
   const sqlPath = resolve(process.cwd(), "packages/db/sql/018_portal_sessions.sql");

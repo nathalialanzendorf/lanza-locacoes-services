@@ -8,7 +8,6 @@ const OZC = "cf8d3ebe-5246-4e7e-a28d-368173633fc2";
 const KLEBER = "393ebd4f-3290-4c74-a12a-bcb38163093c";
 
 async function main(): Promise<void> {
-  process.env.LANZA_DB_BACKEND = "postgres";
   delete process.env.AWS_ROLE_ARN;
 
   const ping = await pgQuery("SELECT now() AS ts", [], "ping");

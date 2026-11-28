@@ -166,7 +166,6 @@ async function main(): Promise<void> {
   }
 
   loadEnvLocal();
-  process.env.LANZA_DB_BACKEND = "postgres";
   if (!process.env.PGPASSWORD?.trim()) {
     throw new Error("PGPASSWORD ausente — configure Postgres antes de --push-rds.");
   }

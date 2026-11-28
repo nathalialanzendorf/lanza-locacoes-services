@@ -4,7 +4,7 @@
 function Sync-UserEnvToProcess {
   $forceFromUser = @(
     'PGHOST', 'PGPORT', 'PGDATABASE', 'PGUSER', 'PGPASSWORD', 'PGSSLMODE',
-    'LANZA_DB_BACKEND', 'AWS_REGION', 'AWS_ROLE_ARN'
+    'AWS_REGION', 'AWS_ROLE_ARN'
   )
   $procPgPassword = [Environment]::GetEnvironmentVariable('PGPASSWORD', 'Process')
   $processHasIamToken =

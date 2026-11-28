@@ -31,7 +31,6 @@ function loadEnvLocal(): void {
 
 async function main(): Promise<void> {
   loadEnvLocal();
-  process.env.LANZA_DB_BACKEND = "postgres";
 
   const useIamPassword = Boolean(process.env.PGPASSWORD?.trim());
   if (useIamPassword) {

@@ -41,11 +41,9 @@ export const PG_IAM_TOKEN_TTL_MS = 13 * 60 * 1_000;
 /** Cancela queries SQL que excederem este tempo (ms) — evita hang indefinido no RDS. */
 export const PG_STATEMENT_TIMEOUT_MS = 25_000;
 
-/** Defaults RDS/OIDC na Vercel — desactivar com LANZA_DB_BACKEND=file. */
+/** Defaults RDS/OIDC na Vercel. */
 export function vercelPostgresDefaultsEnabled(): boolean {
-  if (!process.env.VERCEL) return false;
-  const backend = env("LANZA_DB_BACKEND")?.trim().toLowerCase();
-  return backend !== "file";
+  return Boolean(process.env.VERCEL);
 }
 
 export function resolveAwsRoleArn(): string | undefined {
@@ -112,7 +110,7 @@ function configFromPgEnv(): PgConfig | null {
 
 /** Lê PGHOST/PGPORT/… ou DATABASE_URL. */
 export function getPgConfig(): PgConfig {
-  // Na Vercel, PGHOST + OIDC/IAM (defaults de produção se LANZA_DB_BACKEND ≠ file).
+  // Na Vercel, PGHOST + OIDC/IAM (defaults de produção).
   if (process.env.VERCEL && resolveAwsRoleArn()) {
     const fromEnv = configFromPgEnv();
     if (fromEnv) return fromEnv;

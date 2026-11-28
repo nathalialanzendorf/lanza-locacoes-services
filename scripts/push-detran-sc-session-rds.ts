@@ -40,7 +40,6 @@ function userEnv(name: string): string {
 
 async function main(): Promise<void> {
   loadEnvLocal();
-  process.env.LANZA_DB_BACKEND = "postgres";
 
   const auth = userEnv("DETRAN_SC_AUTH");
   const empresa = userEnv("DETRAN_SC_EMPRESA");

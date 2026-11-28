@@ -117,7 +117,10 @@ export async function savePedagioSession(input: {
     updatedAt: new Date().toISOString(),
   };
 
-  const sqlOk = await writeSqlSession(session);
+  const sqlOk = await writeSqlSession(session).catch((e) => {
+    if (process.env.VERCEL) throw e;
+    return false;
+  });
   writeSessionFile(SESSION_FILE, session);
   assertPersistedOnVercel(sqlOk, "Pedágio Digital");
   return session;
@@ -125,7 +128,10 @@ export async function savePedagioSession(input: {
 
 export async function clearStoredPedagioSession(): Promise<void> {
   deleteSessionFile(SESSION_FILE);
-  await deleteSqlSession();
+  await deleteSqlSession().catch((e) => {
+    if (process.env.VERCEL) throw e;
+    return false;
+  });
 }
 
 export async function obterStatusPedagioSession(): Promise<PedagioSessionStatus> {

@@ -150,7 +150,7 @@ export async function removerDocumento(pathname: string): Promise<boolean> {
   }
   const key = pathname.includes("/") ? pathname : blobKey(pathname);
   const ok = await deleteBlob(key);
-  if (ok && getDbBackend() !== "file") {
+  if (ok && getDbBackend() === "postgres") {
     try {
       await pgQuery("DELETE FROM lanza.documentos WHERE storage_key = $1", [key]);
     } catch {
@@ -187,7 +187,7 @@ async function gravarMetadadoBestEffort(meta: {
   placa?: string;
   pacoteId?: string;
 }): Promise<void> {
-  if (getDbBackend() === "file") return;
+  if (getDbBackend() !== "postgres") return;
   try {
     await pgQuery(
       `INSERT INTO lanza.documentos (storage_key, tipo, nome, mime, bytes, cliente_id, placa, pacote_id)

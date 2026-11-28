@@ -50,7 +50,7 @@ async function pingPostgres(): Promise<{ ok: boolean; error?: string }> {
     await withTimeout(
       (async () => {
         let vercelPool = getVercelPostgresPool();
-        if (!vercelPool && process.env.VERCEL && getDbBackend() !== "file") {
+        if (!vercelPool && process.env.VERCEL && getDbBackend() === "postgres") {
           setVercelPostgresPool(createVercelPostgresPool());
           vercelPool = getVercelPostgresPool();
         }
@@ -76,7 +76,7 @@ export async function obterStatusSistema(): Promise<SystemStatus> {
   const backend = getDbBackend();
   let postgres: { ok: boolean; error?: string } | undefined;
 
-  if (backend !== "file") {
+  if (backend === "postgres") {
     postgres = await pingPostgres();
   }
 

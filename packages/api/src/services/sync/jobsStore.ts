@@ -11,8 +11,7 @@ let forceMemoryStore = false;
 
 function usePostgres(): boolean {
   if (forceMemoryStore) return false;
-  const b = getDbBackend();
-  return b === "postgres" || b === "dual";
+  return getDbBackend() === "postgres";
 }
 
 function isMissingSyncJobsTable(err: unknown): boolean {

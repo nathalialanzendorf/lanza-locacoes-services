@@ -59,7 +59,6 @@ Copie no dashboard Vercel → **Settings → Environment Variables** (Production
 
 | Variável | Valor |
 |----------|-------|
-| `LANZA_DB_BACKEND` | `postgres` *(só Postgres — produção)* ou `dual` *(JSON + Postgres)* |
 | `PGHOST` | `aws-pg-lanza-locacoes.cluster-c856s8wi6jzs.us-east-1.rds.amazonaws.com` |
 | `PGPORT` | `5432` |
 | `PGDATABASE` | `postgres` |
@@ -234,8 +233,6 @@ Depois: **Redeploy** do projeto API.
 curl https://api.lanzalocacoes.vercel.app/health
 ```
 
-Com `LANZA_DB_BACKEND=postgres`:
-
 ```json
 {
   "status": "ok",
@@ -246,31 +243,19 @@ Com `LANZA_DB_BACKEND=postgres`:
 }
 ```
 
-Com `LANZA_DB_BACKEND=dual`:
-
-```json
-{
-  "status": "ok",
-  "database": {
-    "backend": "dual",
-    "postgres": { "ok": true }
-  }
-}
-```
+`"backend": "none"` indica que `PGHOST` ou a autenticação (`AWS_ROLE_ARN`/`PGPASSWORD`) não estão definidos.
 
 ## HTTP 500 em produção
 
 Se `https://api.lanzalocacoes.vercel.app/health` devolve **500** (e o frontend mostra "Falha na ligação à API"):
 
 1. **Dashboard Vercel** → projeto **API** → Settings → Environment Variables  
-   Confirme: `PGHOST`, `AWS_ROLE_ARN`, `AWS_REGION`, `LANZA_DB_BACKEND` (e restantes da tabela acima).
+   Confirme: `PGHOST`, `AWS_ROLE_ARN`, `AWS_REGION` (e restantes da tabela acima).
 
 2. **Integração AWS na Vercel** (OIDC → RDS): o projeto precisa de permissão para assumir `AWS_ROLE_ARN` e ligar ao cluster RDS.
 
 3. **Redeploy** após alterar variáveis (Deployments → ⋮ → Redeploy).
 
-4. **Contorno rápido** (sem RDS): defina `LANZA_DB_BACKEND=file` — a API usa os JSON em `database/` (só leitura na Vercel; adequado para dashboard/consulta).
+4. **Com Postgres OK mas sem tabelas**: `POST /api/admin/migrar` (com `X-Migrate-Secret` ou bootstrap) aplica o schema `lanza.*`.
 
-5. **Com Postgres OK mas vazio**: `POST /api/admin/migrar` (com `X-Migrate-Secret` ou bootstrap) importa `database/*.json`.
-
-6. **Login**: defina `LANZA_JWT_SECRET` na Vercel e crie admin (`scripts/sql/create-admin-user-pgadmin.sql` no RDS ou registo bootstrap).
+5. **Login**: defina `LANZA_JWT_SECRET` na Vercel e crie admin (`scripts/sql/create-admin-user-pgadmin.sql` no RDS ou registo bootstrap).
